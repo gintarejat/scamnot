@@ -422,7 +422,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
       <div class="err" id="errBox"></div>
 
       <div class="loading" id="loading" role="status" aria-live="polite">
-        <div class="lb-head"><span class="lb-title">Investigation in progress</span><span class="lb-meta"><span id="lbCount">0 / 8 tasks</span> · <span id="lbTime">0:00</span></span></div>
+        <div class="lb-head"><span class="lb-title">Investigation in progress</span><span class="lb-meta"><span id="lbCount">0 / 8 tasks</span></span></div>
         <div class="lb-bar" id="lbBar"></div>
         <ol class="lb-tasks" id="lbTasks"></ol>
       </div>
@@ -645,7 +645,6 @@ let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
 
 // Task-by-task loading bar: one segment per investigation area + the final compile step
-let lbTimer=null, lbStart=0;
 function lbInit(tasks){
   const bar=document.getElementById('lbBar'), list=document.getElementById('lbTasks');
   bar.innerHTML=''; list.innerHTML='';
@@ -653,9 +652,7 @@ function lbInit(tasks){
     const seg=document.createElement('div'); seg.className='lb-seg'; bar.appendChild(seg);
     const li=document.createElement('li'); li.id='task-'+t.id; li.innerHTML=`<span class="lb-ico"></span><span class="lb-name">${t.task}</span><span class="lb-st">waiting</span>`; list.appendChild(li);
   });
-  lbStart=Date.now(); clearInterval(lbTimer);
-  const tick=()=>{const s=Math.floor((Date.now()-lbStart)/1000);document.getElementById('lbTime').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
-  tick(); lbTimer=setInterval(tick,1000); lbCount();
+  lbCount();
 }
 function lbSet(id,state){
   const li=document.getElementById('task-'+id);
@@ -674,7 +671,7 @@ function lbCount(){
   const done=states.filter(x=>x==='done'||x==='failed').length;
   document.getElementById('lbCount').textContent=`${done} / ${states.length} tasks`;
 }
-function lbStop(){clearInterval(lbTimer);}
+function lbStop(){}
 
 // Paperclip SVG
 function clipSvg(){
