@@ -60,19 +60,31 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .btn-go:hover{background:#244d96}
 .btn-go:disabled{opacity:.45;cursor:not-allowed}
 
-/* LOADING */
-.loading{display:none;align-items:center;gap:20px;padding:2rem 0}
-.loading.on{display:flex}
-.pages{position:relative;width:52px;height:68px;flex-shrink:0}
-.pg{position:absolute;inset:0;background:var(--paper2);border:1px solid #c0a860;border-radius:2px}
-.pg:nth-child(1){animation:f1 2.2s ease-in-out infinite}
-.pg:nth-child(2){animation:f2 2.2s ease-in-out infinite .5s}
-.pg:nth-child(3){animation:f3 2.2s ease-in-out infinite 1s}
-@keyframes f1{0%,100%{transform:rotate(4deg) translateX(2px)}50%{transform:rotate(-12deg) translateX(-6px)}}
-@keyframes f2{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(8deg) translateX(5px)}}
-@keyframes f3{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg) translateY(-4px)}}
-.load-label{font-size:10px;letter-spacing:.12em;color:var(--ink2)}
-.load-status{font-size:12px;font-weight:bold;color:var(--ink);margin-top:5px;min-height:20px}
+/* LOADING: task-by-task bar */
+.loading{display:none;padding:1.6rem 0 1.2rem}
+.loading.on{display:block}
+.lb-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.lb-title{font-family:'Archivo Black',sans-serif;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.lb-meta{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.lb-bar{display:flex;gap:4px;height:16px;padding:3px;border:2px solid var(--ink);background:rgba(255,255,255,.4)}
+.lb-seg{flex:1;background:rgba(20,20,20,.08);position:relative;overflow:hidden}
+.lb-seg.running{background:repeating-linear-gradient(-45deg,rgba(20,20,20,.18) 0 6px,rgba(20,20,20,.06) 6px 12px);background-size:17px 17px;animation:lbStripe .8s linear infinite}
+.lb-seg.done{background:var(--ink)}
+.lb-seg.failed{background:repeating-linear-gradient(-45deg,var(--red) 0 4px,rgba(228,22,27,.35) 4px 8px)}
+@keyframes lbStripe{to{background-position:17px 0}}
+.lb-tasks{list-style:none;margin:14px 0 0;padding:0;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.lb-tasks li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed rgba(20,20,20,.14);color:rgba(20,20,20,.45)}
+.lb-tasks li.running,.lb-tasks li.done{color:var(--ink)}
+.lb-tasks li.failed{color:var(--red)}
+.lb-ico{width:12px;height:12px;border:1.5px solid currentColor;flex:none;display:grid;place-items:center;font-size:9px;line-height:1}
+.lb-tasks li.done .lb-ico{background:var(--ink);color:#fff}
+.lb-tasks li.done .lb-ico::after{content:"✓"}
+.lb-tasks li.failed .lb-ico::after{content:"!"}
+.lb-tasks li.running .lb-ico{border-style:dashed;animation:lbSpin 1.2s linear infinite}
+@keyframes lbSpin{to{transform:rotate(360deg)}}
+.lb-name{flex:1}
+.lb-st{font-size:9px;opacity:.8}
+@media(prefers-reduced-motion:reduce){.lb-seg.running,.lb-tasks li.running .lb-ico{animation:none}}
 
 /* LOG */
 .log{display:none}
@@ -378,6 +390,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
+            <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
             <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
             <li><span class="t-tag new">v1.0</span>17 May 2026: first release, built from the WhiteBridge fake crypto job investigation.</li>
@@ -408,14 +421,10 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
       <div class="err" id="errBox"></div>
 
-      <div class="loading" id="loading">
-        <div class="pages">
-          <div class="pg"></div><div class="pg"></div><div class="pg"></div>
-        </div>
-        <div>
-          <div class="load-label">Investigation in progress — searching public sources</div>
-          <div class="load-status" id="loadStat">Scanning job listing...</div>
-        </div>
+      <div class="loading" id="loading" role="status" aria-live="polite">
+        <div class="lb-head"><span class="lb-title">Investigation in progress</span><span class="lb-meta"><span id="lbCount">0 / 8 tasks</span> · <span id="lbTime">0:00</span></span></div>
+        <div class="lb-bar" id="lbBar"></div>
+        <ol class="lb-tasks" id="lbTasks"></ol>
       </div>
 
       <div class="log" id="log">
@@ -630,25 +639,42 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.2 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.3 · 5 Dec 2026';
 let currentReport = null;
 let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
 
-// Status cycle
-const msgs = [
-  'Scanning job listing...','Tracing company registration...',
-  'Verifying registered address...','Analysing web presence...',
-  'Running personnel OSINT...','Checking contact vectors...',
-  'Scanning adverse media...','Compiling evidence file...'
-];
-let si;
-function startMsgs(){
-  let i=0;
-  document.getElementById('loadStat').textContent=msgs[0];
-  si=setInterval(()=>{i=(i+1)%msgs.length;document.getElementById('loadStat').textContent=msgs[i];},2600);
+// Task-by-task loading bar: one segment per investigation area + the final compile step
+let lbTimer=null, lbStart=0;
+function lbInit(tasks){
+  const bar=document.getElementById('lbBar'), list=document.getElementById('lbTasks');
+  bar.innerHTML=''; list.innerHTML='';
+  tasks.forEach(t=>{
+    const seg=document.createElement('div'); seg.className='lb-seg'; bar.appendChild(seg);
+    const li=document.createElement('li'); li.id='task-'+t.id; li.innerHTML=`<span class="lb-ico"></span><span class="lb-name">${t.task}</span><span class="lb-st">waiting</span>`; list.appendChild(li);
+  });
+  lbStart=Date.now(); clearInterval(lbTimer);
+  const tick=()=>{const s=Math.floor((Date.now()-lbStart)/1000);document.getElementById('lbTime').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+  tick(); lbTimer=setInterval(tick,1000); lbCount();
 }
-function stopMsgs(){clearInterval(si);}
+function lbSet(id,state){
+  const li=document.getElementById('task-'+id);
+  if(!li) return;
+  li.className=state; li.dataset.state=state;
+  li.querySelector('.lb-st').textContent={running:'searching…',done:'done',failed:'not verified'}[state]||'waiting';
+  lbCount();
+}
+// The bar fills left to right by count (finished first, then in progress),
+// because the areas run in parallel and finish in any order.
+function lbCount(){
+  const states=[...document.querySelectorAll('#lbTasks li')].map(li=>li.dataset.state||'waiting');
+  const order=['done','failed','running','waiting'];
+  const sorted=order.flatMap(st=>states.filter(x=>x===st));
+  document.querySelectorAll('.lb-seg').forEach((seg,i)=>{seg.className='lb-seg '+(sorted[i]||'waiting');});
+  const done=states.filter(x=>x==='done'||x==='failed').length;
+  document.getElementById('lbCount').textContent=`${done} / ${states.length} tasks`;
+}
+function lbStop(){clearInterval(lbTimer);}
 
 // Paperclip SVG
 function clipSvg(){
@@ -658,72 +684,115 @@ function clipSvg(){
   </svg>`;
 }
 
-const SYS = `You are a senior financial crime investigator specialising in crypto job scam detection.
-Investigate the given company/job using web_search across exactly 7 areas. Be specific and factual. Do not invent information.
+// Each area runs as its own request, all at the same time, so the wait is the
+// slowest area instead of all seven added up. Areas that only read the evidence
+// the user pasted get fewer searches.
+const MODEL = "claude-sonnet-4-6";
+const AREAS = [
+  {id:"job_scan", num:"01", label:"Job Listing Scan", task:"Scanning the job listing", uses:2,
+   inst:'Job listing details: company, role, salary, platform, email domain. Flag: unrealistic pay, vague role, free email, pressure tactics.'},
+  {id:"company_reg", num:"02", label:"Company Registration", task:"Tracing company registration", uses:3,
+   inst:'Search "[company] Companies House" or the relevant registry. Find: registration date, address, directors, status (active, in liquidation, dissolved). Flag: recently registered, dissolved, not found.'},
+  {id:"address", num:"03", label:"Address Verification", task:"Verifying the registered address", uses:3,
+   inst:'Verify the registered/listed address. Residential or commercial? Virtual office? Flag if suspicious.'},
+  {id:"website", num:"04", label:"Web Presence Analysis", task:"Analysing web presence", uses:3,
+   inst:'Find their website. Check: domain age, cloned content, quality. Flag: new domain, copied site.'},
+  {id:"personnel", num:"05", label:"Personnel Background", task:"Checking named people", uses:3,
+   inst:'Search named recruiters/CEO. Verifiable LinkedIn? Industry history? Flag: thin/new/fake profiles.'},
+  {id:"contact", num:"06", label:"Contact Method Analysis", task:"Checking contact methods", uses:1,
+   inst:"Note: mass CC'd emails? WhatsApp/Telegram hiring? Free email domain? Flag each. Mostly judged from the evidence provided."},
+  {id:"adverse", num:"07", label:"Adverse Media Scan", task:"Scanning adverse media", uses:3,
+   inst:'Search "[company] scam", "[company] fake job", "[company] fraud". Report any warnings found.'}
+];
+const COMPILE_TASK = {id:"compile", label:"Compile evidence file", task:"Compiling the evidence file"};
 
-Investigation areas:
-1. job_scan — Job listing details: company, role, salary, platform, email domain. Flag: unrealistic pay, vague role, free email, pressure tactics.
-2. company_reg — Search "[company] Companies House" or relevant registry. Find: registration date, address, directors, active/dissolved. Flag: recently registered, dissolved, not found.
-3. address — Verify the registered/listed address. Residential or commercial? Virtual office? Flag if suspicious.
-4. website — Find their website. Check: domain age, cloned content, quality. Flag: new domain, copied site.
-5. personnel — Search named recruiters/CEO. Verifiable LinkedIn? Industry history? Flag: thin/new/fake profiles.
-6. contact_methods — Note: mass CC'd emails? WhatsApp/Telegram hiring? Free email domain? Flag each.
-7. adverse_media — Search "[company] scam", "[company] fake job", "[company] fraud". Report any warnings found.
-
-IMPORTANT: Keep each "details" field under 60 words. Keep each "summary" under 20 words. Keep "flags" items under 15 words each. Keep "investigatorNote" under 60 words. This is critical to avoid response truncation.
-
+function areaSystem(a){
+  return `You are a senior financial crime investigator specialising in crypto job scam detection.
+You are working ONE area of a larger investigation; other areas are handled separately, so stay on yours.
+Area ${a.num} · ${a.label}: ${a.inst}
+Use web_search at most ${a.uses} time(s). Be specific and factual. Do not invent information. If you cannot verify something, say so and use status "unknown".
+Keep "details" under 60 words, "summary" under 20 words, each flag under 15 words.
 Return ONLY valid JSON, no markdown, no text outside the JSON:
-{"subject":"name","steps":[{"id":"job_scan","label":"Job Listing Scan","num":"01","status":"flagged|clear|unknown","summary":"<20 words>","details":"<60 words>","flags":["<15 words>"],"sources":[{"title":"page title","url":"https://..."}]},{"id":"company_reg","label":"Company Registration","num":"02","status":"...","summary":"...","details":"...","flags":[],"sources":[]},{"id":"address","label":"Address Verification","num":"03","status":"...","summary":"...","details":"...","flags":[],"sources":[]},{"id":"website","label":"Web Presence Analysis","num":"04","status":"...","summary":"...","details":"...","flags":[],"sources":[]},{"id":"personnel","label":"Personnel Background","num":"05","status":"...","summary":"...","details":"...","flags":[],"sources":[]},{"id":"contact","label":"Contact Method Analysis","num":"06","status":"...","summary":"...","details":"...","flags":[],"sources":[]},{"id":"adverse","label":"Adverse Media Scan","num":"07","status":"...","summary":"...","details":"...","flags":[],"sources":[]}],"flagCount":0,"riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
+{"id":"${a.id}","label":"${a.label}","num":"${a.num}","status":"flagged|clear|unknown","summary":"<20 words>","details":"<60 words>","flags":["<15 words>"],"sources":[{"title":"page title","url":"https://..."}]}`;
+}
 
-async function runAgent(query) {
-  let messages = [{ role: "user", content: query }];
+const COMPILE_SYS = `You are a senior financial crime investigator. You receive the findings of seven investigation steps on one subject.
+Do not add facts that are not in the findings. Weigh the flags and give an overall risk rating.
+Return ONLY valid JSON, no markdown: {"subject":"name of the company or listing","riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
 
-  for (let turn = 0; turn < 25; turn++) {
+// One request, following pause_turn until the model finishes.
+async function callClaude(body, invId) {
+  let messages = body.messages;
+  for (let turn = 0; turn < 8; turn++) {
     const resp = await fetch("/api/claude", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 8000,
-        tools: [{ type: "web_search_20250305", name: "web_search" }],
-        system: SYS,
-        messages
-      })
+      headers: { "Content-Type": "application/json", "x-investigation-id": invId },
+      body: JSON.stringify({ ...body, messages })
     });
-
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      throw new Error(err.error?.message || `API error ${resp.status}`);
+      const e = new Error(err.error?.message || `API error ${resp.status}`);
+      e.status = resp.status; throw e;
     }
-
     const data = await resp.json();
-    const textBlocks = (data.content || []).filter(b => b.type === "text");
-
-    if (data.stop_reason === "end_turn") {
-      return textBlocks.map(b => b.text).join("\n");
-    }
-
-    // Web search runs on Anthropic's side. When its server loop hits its limit the
-    // response stops with pause_turn: send the turn back as-is and the API resumes it.
+    const text = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
     if (data.stop_reason === "pause_turn") {
-      messages.push({ role: "assistant", content: data.content });
+      messages = [...messages, { role: "assistant", content: data.content }];
       continue;
     }
-
-    if (data.stop_reason === "tool_use") {
-      messages.push({ role: "assistant", content: data.content });
-      const results = (data.content || [])
-        .filter(b => b.type === "tool_use")
-        .map(b => ({ type: "tool_result", tool_use_id: b.id, content: [] }));
-      if (results.length) messages.push({ role: "user", content: results });
-      continue;
-    }
-
-    // max_tokens or unexpected
-    if (textBlocks.length) return textBlocks.map(b => b.text).join("\n");
-    break;
+    return text;
   }
-  throw new Error("Investigation timed out after maximum search iterations.");
+  throw new Error("Step timed out after too many search rounds.");
+}
+
+function parseJsonObject(raw) {
+  const clean = raw.replace(/```json\s*/g,'').replace(/```\s*/g,'');
+  const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error("No JSON object found.");
+  return JSON.parse(clean.slice(a, b + 1));
+}
+
+async function runArea(a, query, invId) {
+  lbSet(a.id, 'running');
+  try {
+    const raw = await callClaude({
+      model: MODEL, max_tokens: 2000,
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: a.uses }],
+      system: areaSystem(a),
+      messages: [{ role: "user", content: query }]
+    }, invId);
+    const step = parseJsonObject(raw);
+    lbSet(a.id, 'done');
+    return { ...step, id: a.id, label: a.label, num: a.num };
+  } catch (e) {
+    if (e.status === 429) throw e;           // rate limit: stop the whole run
+    lbSet(a.id, 'failed');
+    return { id: a.id, label: a.label, num: a.num, status: "unknown",
+      summary: "This step could not be completed.", details: `The search for this area failed (${e.message}). Check it by hand.`,
+      flags: [], sources: [] };
+  }
+}
+
+async function runInvestigation(query, subjectGuess) {
+  const invId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+  const steps = await Promise.all(AREAS.map(a => runArea(a, query, invId)));
+  lbSet('compile', 'running');
+  let summary = { subject: subjectGuess, riskLevel: "MEDIUM", investigatorNote: "" };
+  try {
+    const raw = await callClaude({
+      model: MODEL, max_tokens: 600, system: COMPILE_SYS,
+      messages: [{ role: "user", content: `Subject: ${query}\n\nFindings:\n${JSON.stringify(steps.map(({sources, ...s}) => s))}` }]
+    }, invId);
+    summary = { ...summary, ...parseJsonObject(raw) };
+    lbSet('compile', 'done');
+  } catch (e) {
+    lbSet('compile', 'failed');
+    summary.investigatorNote = "The overall assessment could not be compiled. Read the steps above and judge the risk yourself.";
+  }
+  return { subject: summary.subject || subjectGuess, steps,
+    flagCount: steps.reduce((n, s) => n + (s.flags || []).length, 0),
+    riskLevel: String(summary.riskLevel || "MEDIUM").toUpperCase(),
+    investigatorNote: summary.investigatorNote || "" };
 }
 
 function parseReport(raw) {
@@ -795,17 +864,16 @@ async function go() {
   document.getElementById('steps').innerHTML = '';
   document.getElementById('note').classList.remove('in');
   document.getElementById('goBtn').disabled = true;
-  startMsgs();
+  lbInit([...AREAS, COMPILE_TASK]);
 
   try {
-    const raw = await runAgent(query);
-    const report = parseReport(raw);
+    const report = await runInvestigation(query, t.split('\n')[0].slice(0, 80));
     currentReport = report;
-    stopMsgs();
+    lbStop();
     document.getElementById('loading').classList.remove('on');
     showReport(report);
   } catch(e) {
-    stopMsgs();
+    lbStop();
     document.getElementById('loading').classList.remove('on');
     document.getElementById('formSec').style.display = 'block';
     document.getElementById('goBtn').disabled = false;

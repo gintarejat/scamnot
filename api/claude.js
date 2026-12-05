@@ -7,7 +7,8 @@
 
 const WINDOW_MS = 60 * 60 * 1000;     // 1 hour
 const LIMIT_PER_IP = 5;                // 5 investigations per IP per hour
-const buckets = new Map();             // in-memory fallback
+const CALLS_PER_INVESTIGATION = 40;    // one investigation = 8 parallel steps + search continuations
+const buckets = new Map();             // in-memory fallback: ip -> Map(investigationId -> {t, calls})
 
 function ipFrom(req) {
   return (
@@ -17,15 +18,23 @@ function ipFrom(req) {
   );
 }
 
-function rateLimited(ip) {
+// Counts investigations, not requests: the page sends one x-investigation-id for
+// all the calls of one run. Requests without an id count as a run each.
+function rateLimited(ip, invId) {
   const now = Date.now();
-  const arr = (buckets.get(ip) || []).filter(t => now - t < WINDOW_MS);
-  if (arr.length >= LIMIT_PER_IP) {
-    buckets.set(ip, arr);
-    return true;
+  const runs = buckets.get(ip) || new Map();
+  for (const [id, r] of runs) if (now - r.t >= WINDOW_MS) runs.delete(id);
+  buckets.set(ip, runs);
+
+  const id = (typeof invId === 'string' && invId.length <= 64) ? invId : `anon-${now}-${Math.random()}`;
+  const run = runs.get(id);
+  if (run) {
+    if (run.calls >= CALLS_PER_INVESTIGATION) return true;
+    run.calls++;
+    return false;
   }
-  arr.push(now);
-  buckets.set(ip, arr);
+  if (runs.size >= LIMIT_PER_IP) return true;
+  runs.set(id, { t: now, calls: 1 });
   return false;
 }
 
@@ -35,7 +44,7 @@ export default async function handler(req, res) {
   }
 
   const ip = ipFrom(req);
-  if (rateLimited(ip)) {
+  if (rateLimited(ip, req.headers['x-investigation-id'])) {
     return res.status(429).json({
       error: { message: 'Rate limit: 5 investigations/hour per IP. Try again later.' }
     });
