@@ -406,7 +406,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.7</span>5 Dec 2026: "nothing found" is no longer treated as a warning. Lines like "no evidence found", "insufficient data" or "could not be verified" show in grey as notes, and the AI is told that missing evidence lowers confidence, not trust: it rates HIGH only on risk it actually found, and MEDIUM (with checks to do by hand) when the picture is mostly gaps. A step that says the company it found may not be the subject ("link unconfirmed") is marked not verified and left out of the count and the rating.</li>
+            <li><span class="t-tag new">v1.8</span>5 Dec 2026: when a check answers in plain text instead of the report format, the page asks once more for the format (no new searches). If that fails too, the card shows what the AI said instead of an error. The "link unconfirmed" CHECK line only appears when it actually removes flags, so cards with nothing to remove stay uncluttered.</li>
+            <li><span class="t-tag">v1.7</span>5 Dec 2026: "nothing found" is no longer treated as a warning. Lines like "no evidence found", "insufficient data" or "could not be verified" show in grey as notes, and the AI is told that missing evidence lowers confidence, not trust: it rates HIGH only on risk it actually found, and MEDIUM (with checks to do by hand) when the picture is mostly gaps. A step that says the company it found may not be the subject ("link unconfirmed") is marked not verified and left out of the count and the rating.</li>
             <li><span class="t-tag">v1.6</span>5 Dec 2026: the red-flag count now counts only warnings. Notes such as "Similar name found: …, not the same entity" or "domain age: unknown" show in grey and are left out of the count, and a step with only notes is marked "not verified" instead of flagged. The reviewer's reason box no longer brings back text from an earlier report after a page reload.</li>
             <li><span class="t-tag">v1.5</span>5 Dec 2026: a step that is about a company with a near-identical name (for example builder.ai when you checked build.ai) is now marked "not verified" and gets a CHECK line saying which company it is really about. Its flags stay out of the red-flag count and out of the AI risk rating. The report subject is always exactly what you entered, so the AI can no longer merge it with a similarly named company.</li>
             <li><span class="t-tag">v1.4</span>5 Dec 2026: a wording guard and a similar-name check. The AI is told to write "confirmed" only for courts, regulators and registers, "reported" for press and "alleged" for unproven claims, and to keep a founder's other companies apart from the subject. On top of that, the page now adds a blue CHECK line (on the card and in the PDF) when a step says "confirmed" without citing a primary record, or when a source is about a company whose name is one or two letters off. These reduce the problems; they don't remove them, so keep checking.</li>
@@ -659,7 +660,7 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.7 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.8 · 5 Dec 2026';
 // Browsers refill form fields on reload or Back; a reviewer's reason from an
 // earlier report must never carry into a new one.
 window.addEventListener('pageshow', () => {
@@ -870,6 +871,7 @@ function otherEntityCheck(step, subject) {
 const UNLINKED = /\blink(age|ed)?\b(?:[^.]|\.(?=\w)){0,60}\b(unconfirmed|not confirmed|unverified|not verified|not established)|\bunknown whether\b(?:[^.]|\.(?=\w)){0,80}\b(operates|owns|runs|controls|is behind)/i;
 function unlinkedCheck(step, subject) {
   if (step.otherEntity || !UNLINKED.test(`${step.summary || ''} ${step.details || ''}`)) return;
+  if (!(step.flags || []).some(f => !isNote(f))) return;   // nothing to leave out: no extra CHECK line
   step.unlinked = true;
   if (step.status === 'flagged') step.status = 'unknown';
   step.checks = step.checks || [];
@@ -902,7 +904,28 @@ async function runArea(a, i, query, invId, subject) {
       system: areaSystem(a),
       messages: [{ role: "user", content: query }]
     }, invId);
-    const step = { ...parseJsonObject(raw), id: a.id, label: a.label, num: a.num };
+    // v1.8: if the reply isn't JSON, ask once more for just the JSON (no new searches).
+    // If that fails too, show what the AI said instead of an error.
+    let parsed;
+    try { parsed = parseJsonObject(raw); } catch (_) {
+      let raw2 = '';
+      try {
+        raw2 = await callClaude({
+          model: MODEL, max_tokens: 1200, system: areaSystem(a),
+          messages: [{ role: "user", content: query },
+                     { role: "assistant", content: (raw || '').trim() || '(no answer)' },
+                     { role: "user", content: "Return only the JSON object now, in the exact format from your instructions, based on what you found above. If you found nothing, use status \"unknown\" and say so in details. No other text." }]
+        }, invId);
+        parsed = parseJsonObject(raw2);
+      } catch (e2) {
+        if (e2.status === 429) throw e2;
+        const said = String(raw || raw2 || '').replace(/\s+/g, ' ').trim();
+        parsed = { status: "unknown", summary: "The AI answered in plain text, not in the report format. Check this area by hand.",
+          details: said ? said.slice(0, 400) + (said.length > 400 ? '…' : '') : "The AI returned no answer for this area.",
+          flags: [], sources: [] };
+      }
+    }
+    const step = { ...parsed, id: a.id, label: a.label, num: a.num };
     step.checks = [...wordingChecks(step), ...nameChecks(step, subject)];
     otherEntityCheck(step, subject);
     unlinkedCheck(step, subject);
