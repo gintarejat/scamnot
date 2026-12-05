@@ -296,6 +296,44 @@ a.tab.off:hover{background:#a9ccd1;color:#1e3639;transform:translateY(-3px)}
 .holes{background:transparent;border-right:1px dashed rgba(20,20,20,.16)}
 .hole{background:#ece8e1;border:1.5px solid #3a3835;box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
 @media(max-width:560px){.tabs{padding-left:0;padding-right:0;gap:3px}.tab{padding:8px 10px 13px;font-size:9px}.folder{transform:none}}
+
+/* ═══ REFINEMENTS (Dec 2026): readability + paper consistency ═══ */
+/* 1. Readable sizes on desktop: the tool is reading-heavy, 9px labels were too small */
+@media(min-width:760px){
+  .wrap{max-width:800px}
+  .body{padding:1.9rem 2.4rem 2.4rem}
+  .form-label{font-size:10.5px}
+  .form-input{font-size:15px}
+  .form-input::placeholder{font-size:13px}
+  .btn-go,.pdf-btn{font-size:12px;padding:13px 28px}
+  .tab{font-size:11px}
+  .trust{font-size:12.5px}
+  .trust .t-title{font-size:13px}
+  .trust .t-sub,.trust .t-ver{font-size:10.5px}
+  .s-label{font-size:15px}
+  .s-sum{font-size:13px}
+  .s-det{font-size:12.5px}
+  .flag{font-size:12px}
+  .note{font-size:12.5px}
+  .s-num{font-size:9.5px}
+  .s-badge{font-size:10px}
+  .v-btn{font-size:12px}
+}
+/* 2. Ring holes at a fixed pitch, so long reports don't spread them far apart */
+.holes{background-image:radial-gradient(circle at 50% 50%,#ece8e1 0 5.2px,#3a3835 5.6px 7px,rgba(0,0,0,.18) 7.3px,transparent 8.2px);
+  background-size:26px 44px;background-repeat:repeat-y;background-position:0 4px}
+.hole{display:none}
+/* 3. Evidence steps read as notes clipped onto the page, not boxes drawn on it */
+.step{background:#fdfbf6;border:1px solid rgba(20,20,20,.14);border-left:4px solid var(--ink);
+  box-shadow:0 1px 1px rgba(0,0,0,.06),0 6px 14px -6px rgba(40,30,20,.22)}
+.step.flagged{border-left-color:var(--red)}
+.step.clear{border-left-color:var(--green)}
+/* 4. Investigator assessment as a sticky note */
+.note{background:#f6e7a3;border:0;box-shadow:0 1px 1px rgba(0,0,0,.08),0 10px 18px -8px rgba(60,45,10,.35);transform:rotate(-.4deg)}
+/* Small screens: the date drops to its own row so the title keeps its width */
+@media(max-width:560px){.trust summary{flex-wrap:wrap}.trust .t-title{flex:1 1 0;min-width:0}.trust .t-ver{flex-basis:100%;text-align:right;margin-top:2px}.fh-num{white-space:nowrap;font-size:16px}.fh{flex-wrap:wrap-reverse;gap:6px}}
+/* 5. Visible keyboard focus everywhere */
+a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 </style>
 </head>
 <body>
