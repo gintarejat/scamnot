@@ -143,12 +143,14 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .v-record:disabled{opacity:.35;cursor:not-allowed}
 /* KNOWN ISSUES + CHANGELOG card (see-through, opens on click) */
 .trust{margin:0 0 1.4rem;border:2px dashed rgba(20,20,20,.45);background:rgba(255,255,255,.35);backdrop-filter:blur(2px);font-size:11px;line-height:1.55}
-.trust summary{cursor:pointer;list-style:none;padding:10px 12px;display:flex;gap:10px;align-items:baseline}
+.trust summary{cursor:pointer;list-style:none;padding:12px 14px;display:flex;gap:10px;align-items:center}
 .trust summary::-webkit-details-marker{display:none}
-.trust summary::before{content:"▸";color:var(--red);font-weight:bold}
+.trust summary::before{content:"▸";color:var(--red);font-weight:bold;font-size:20px;line-height:1;width:14px;flex:none;text-align:center}
+.trust .t-warn{font-size:22px;line-height:1;flex:none}
 .trust[open] summary::before{content:"▾"}
-.trust .t-title{font-family:'Archivo Black',sans-serif;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
-.trust .t-ver{margin-left:auto;font-size:10px;color:var(--ink2);white-space:nowrap}
+.trust .t-title{font-family:'Archivo Black',sans-serif;font-size:12px;line-height:1.35;letter-spacing:.06em;text-transform:uppercase}
+.trust .t-sub{display:block;color:var(--ink2)}
+.trust .t-ver{display:block;margin-top:4px;font-family:'Archivo Black',sans-serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
 .trust .t-body{padding:0 14px 12px;border-top:1px dashed rgba(20,20,20,.3)}
 .trust h4{font-family:'Archivo Black',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:12px 0 4px}
 .trust ul{margin:0;padding-left:18px}.trust li{margin:2px 0}
@@ -320,7 +322,7 @@ a.tab.off:hover{background:#a9ccd1;color:#1e3639;transform:translateY(-3px)}
       <!-- ═══ KNOWN ISSUES + CHANGELOG ═══ Edit this block as the tool changes:
            bump SCAMNOT_VERSION, move fixed issues down with a [FIXED] tag, add a dated changelog line. -->
       <details class="trust" id="trust">
-        <summary><span class="t-title">⚠ Read before you trust a result</span><span>Known issues and what's changed</span><span class="t-ver" id="tVer"></span></summary>
+        <summary><span class="t-warn" aria-hidden="true">⚠</span><span class="t-title">Before you trust the result: <span class="t-sub">known issues and updates</span><span class="t-ver">Last update: <span id="tVer"></span></span></span></summary>
         <div class="t-body">
           <p>This is a working tool, tested in public. The AI's findings are leads, not facts. Check every flag against the source, and against a primary record (a company register, a court record or a regulator) wherever one exists.</p>
 
@@ -1163,6 +1165,6 @@ showView();
 document.getElementById('inp1').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('inp2').focus(); });
 document.getElementById('inp2').addEventListener('keydown', e => { if(e.key==='Enter') go(); });
 </script>
-<script>document.getElementById('tVer').textContent = SCAMNOT_VERSION;</script>
+<script>document.getElementById('tVer').textContent = SCAMNOT_VERSION.split('· ')[1];</script>
 </body>
 </html>
