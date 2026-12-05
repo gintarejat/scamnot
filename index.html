@@ -86,6 +86,13 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .lb-st{font-size:9px;opacity:.8}
 @media(prefers-reduced-motion:reduce){.lb-seg.running,.lb-tasks li.running .lb-ico{animation:none}}
 
+/* Automatic checks: blue, to set them apart from the AI's own red flags */
+.checks{list-style:none;margin:8px 0 6px;padding:7px 10px;border-left:3px solid #3a60aa;background:rgba(58,96,170,.07)}
+.checks:empty{display:none}
+.checks li{font-size:10.5px;color:#2d4f93;line-height:1.5;padding:1px 0}
+.checks li::before{content:"CHECK  ";font-family:'Archivo Black',sans-serif;font-size:9px;letter-spacing:.08em}
+@media(min-width:760px){.checks li{font-size:12px}}
+
 /* Placeholder card shown in a step's slot until its check finishes */
 .step-wait{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:11px;border:1.5px dashed rgba(20,20,20,.25);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:rgba(20,20,20,.55);animation:swPulse 1.6s ease-in-out infinite}
 .sw-num{font-family:'Archivo Black',sans-serif;letter-spacing:.04em}
@@ -387,17 +394,18 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
           <h4>Known issues (seen in real runs)</h4>
           <ul>
             <li><span class="t-tag open">OPEN</span><b>Results change between runs.</b> The same subject run twice can give different dates, salary ranges and domain ages, and can add claims the first run didn't have.</li>
-            <li><span class="t-tag open">OPEN</span><b>Overconfident wording.</b> The AI sometimes writes "confirmed" when a source only <i>reported</i> something, or adds its own interpretation (e.g. "evading scrutiny") that no source states.</li>
+            <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Overconfident wording.</b> The AI sometimes writes "confirmed" when a source only <i>reported</i> something, or adds its own interpretation (e.g. "evading scrutiny") that no source states.</li>
             <li><span class="t-tag open">OPEN</span><b>Registry misreads.</b> It has called a company in liquidation "dissolved" (it isn't until struck off), and read an insolvency firm's address as the company's office.</li>
             <li><span class="t-tag open">OPEN</span><b>Weak sources.</b> It leans on Glassdoor, forums and data-broker sites before primary registers, and often misses red flags that sit in free filings (strike-off notices, late accounts, ownership changes).</li>
-            <li><span class="t-tag open">OPEN</span><b>Similar names get mixed up.</b> A one-letter difference (build.ai vs builder.ai) can pull in another company's data, such as an office list.</li>
-            <li><span class="t-tag open">OPEN</span><b>Allegations land on the wrong subject.</b> A real probe into a founder's earlier venture was reported as a probe into the company, with the wrong date.</li>
+            <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Similar names get mixed up.</b> A one-letter difference (build.ai vs builder.ai) can pull in another company's data, such as an office list.</li>
+            <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Allegations land on the wrong subject.</b> A real probe into a founder's earlier venture was reported as a probe into the company, with the wrong date.</li>
             <li><span class="t-tag open">OPEN</span><b>Job-scam framing only.</b> The tool asks "is this offer a scam?". It has no company due-diligence mode yet.</li>
             <li><span class="t-tag fixed">FIXED v1.2</span><b>One-click verdicts.</b> A single click could stamp "fraud confirmed" on a low-risk company, or "cleared" on a high-risk one. Now a reason is required, and going against the AI's rating needs an explicit confirmation.</li>
           </ul>
 
           <h4>Changelog</h4>
           <ul>
+            <li><span class="t-tag new">v1.4</span>5 Dec 2026: a wording guard and a similar-name check. The AI is told to write "confirmed" only for courts, regulators and registers, "reported" for press and "alleged" for unproven claims, and to keep a founder's other companies apart from the subject. On top of that, the page now adds a blue CHECK line (on the card and in the PDF) when a step says "confirmed" without citing a primary record, or when a source is about a company whose name is one or two letters off. These reduce the problems; they don't remove them, so keep checking.</li>
             <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. Results now appear as each check finishes, so you can start reading straight away. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
             <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
@@ -407,8 +415,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
           <h4>Planned</h4>
           <ul>
             <li>Primary registers first (Companies House, OpenCorporates, SEC EDGAR).</li>
-            <li>A wording guard: "confirmed" only for courts, regulators and registers, "reported" for press.</li>
-            <li>A check for similar-name mix-ups, and a self-consistency pass before the report is shown.</li>
+            <li>A self-consistency pass before the report is shown.</li>
             <li>A company due-diligence mode alongside the job-scam mode.</li>
           </ul>
           <p>Found something wrong? <a href="https://github.com/gintarejat/scamnot/issues" target="_blank" rel="noopener">Open an issue</a> or email gintare@ajatauaml.com.</p>
@@ -441,6 +448,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
         <div class="note" id="note">
           <span class="note-lbl">Investigator Assessment</span>
           <span id="noteTxt"></span>
+          <ul class="checks" id="noteChecks"></ul>
         </div>
       </div>
 
@@ -647,7 +655,7 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.3 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.4 · 5 Dec 2026';
 let currentReport = null;
 let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
@@ -716,6 +724,8 @@ function areaSystem(a){
 You are working ONE area of a larger investigation; other areas are handled separately, so stay on yours.
 Area ${a.num} · ${a.label}: ${a.inst}
 Use web_search at most ${a.uses} time(s). Be specific and factual. Do not invent information. If you cannot verify something, say so and use status "unknown".
+Wording: write "confirmed" only for facts from a court, regulator or official register that you cite. For press reports write "reported by [outlet]"; for claims not yet proven write "alleged". Do not add your own interpretation (for example "to evade scrutiny") unless a source says it.
+Same entity only: use a source only if it is about exactly this subject (same name, domain or registration number). If you find a company with a similar but different name, leave its facts out and add the flag "Similar name found: [name], not the same entity". Allegations about a founder's other companies belong to those companies; do not attribute them to the subject.
 Keep "details" under 60 words, "summary" under 20 words, each flag under 15 words.
 Return ONLY valid JSON, no markdown, no text outside the JSON:
 {"id":"${a.id}","label":"${a.label}","num":"${a.num}","status":"flagged|clear|unknown","summary":"<20 words>","details":"<60 words>","flags":["<15 words>"],"sources":[{"title":"page title","url":"https://..."}]}`;
@@ -723,6 +733,7 @@ Return ONLY valid JSON, no markdown, no text outside the JSON:
 
 const COMPILE_SYS = `You are a senior financial crime investigator. You receive the findings of seven investigation steps on one subject.
 Do not add facts that are not in the findings. Weigh the flags and give an overall risk rating.
+Wording: write "confirmed" only for facts from a court, regulator or official register that you cite. For press reports write "reported by [outlet]"; for claims not yet proven write "alleged". Do not add your own interpretation (for example "to evade scrutiny") unless a source says it.
 Return ONLY valid JSON, no markdown: {"subject":"name of the company or listing","riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
 
 // One request, following pause_turn until the model finishes.
@@ -757,7 +768,60 @@ function parseJsonObject(raw) {
   return JSON.parse(clean.slice(a, b + 1));
 }
 
-async function runArea(a, i, query, invId) {
+// ── Automatic checks on the AI's output ──
+// These don't change what the AI wrote; they add a visible "Check" line where
+// the wording is stronger than the sources, or a source may be about a
+// different company with a similar name.
+const PRIMARY_SRC = /(\.gov(\.[a-z]{2})?(\/|$)|\.gov\.|company-information\.service\.gov\.uk|companieshouse|sec\.gov|fca\.org\.uk|justice\.gov|courtlistener|bailii\.org|judiciary\.|curia\.europa\.eu|eurojust\.europa\.eu|europol\.europa\.eu|finra\.org|ofac|treasury\.gov)/i;
+const STRONG_WORDS = /\b(confirmed|proven|proved|definitely|certainly|undeniabl[a-z]*|fraudulent entity)\b/i;
+function wordingChecks(step) {
+  const text = [step.summary, step.details, ...(step.flags || [])].join(' ');
+  const m = text.match(STRONG_WORDS);
+  if (!m) return [];
+  const hasPrimary = (step.sources || []).some(s => PRIMARY_SRC.test(s.url || ''));
+  return hasPrimary ? [] : [`Says "${m[0]}" but cites no court, regulator or official register. Read it as reported, not confirmed.`];
+}
+function nameKey(t) {
+  return String(t || '').split('\n')[0].toLowerCase().replace(/https?:\/\//, '').replace(/^www\./, '')
+    .replace(/\b(ltd|limited|inc|llc|plc|gmbh|corp|corporation|company|co|group|holdings)\b\.?/g, '')
+    .replace(/[^a-z0-9.]/g, '').replace(/\/.*$/, '');
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// Flags a source whose name or domain is one or two letters away from the
+// subject and that never mentions the subject's exact name.
+function nameChecks(step, subject) {
+  const key = nameKey(subject), base = key.replace(/\.[a-z]{2,}$/, '');
+  if (base.length < 5) return [];
+  const safe = base.replace(/[.*+?^$(){}|[\]\\]/g, m => '\\' + m);
+  const exact = new RegExp('(^|[^a-z0-9])' + safe + '([^a-z0-9]|$)', 'i');
+  const seen = new Set(), out = [];
+  (step.sources || []).forEach((s, i) => {
+    const hay = `${s.title || ''} ${s.url || ''}`;
+    if (exact.test(hay.toLowerCase())) return;
+    let host = ''; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (_) {}
+    const cands = host ? [host] : [];
+    cands.push(...[...hay.toLowerCase().matchAll(/[a-z0-9-]+\.[a-z]{2,}/g)].map(x => x[0]));
+    (s.title || '').split(/[^A-Za-z0-9.]+/).filter(w => /^[A-Z]/.test(w)).forEach(w => cands.push(w.toLowerCase()));
+    for (const c of cands) {
+      const cb = c.replace(/\.[a-z]{2,}(\.[a-z]{2})?$/, '');
+      const dist = lev(cb, base);
+      if (dist >= 1 && dist <= 2 && !seen.has(cb)) {
+        seen.add(cb);
+        out.push(`Source [${i + 1}] is about "${c}", not "${key}". Check it is the same company before relying on it.`);
+        break;
+      }
+    }
+  });
+  return out;
+}
+
+async function runArea(a, i, query, invId, subject) {
   lbSet(a.id, 'running');
   try {
     const raw = await callClaude({
@@ -767,6 +831,7 @@ async function runArea(a, i, query, invId) {
       messages: [{ role: "user", content: query }]
     }, invId);
     const step = { ...parseJsonObject(raw), id: a.id, label: a.label, num: a.num };
+    step.checks = [...wordingChecks(step), ...nameChecks(step, subject)];
     lbSet(a.id, 'done');
     renderStep(step, i);
     return step;
@@ -783,7 +848,7 @@ async function runArea(a, i, query, invId) {
 
 async function runInvestigation(query, subjectGuess) {
   const invId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-  const steps = await Promise.all(AREAS.map((a, i) => runArea(a, i, query, invId)));
+  const steps = await Promise.all(AREAS.map((a, i) => runArea(a, i, query, invId, subjectGuess)));
   lbSet('compile', 'running');
   let summary = { subject: subjectGuess, riskLevel: "MEDIUM", investigatorNote: "" };
   try {
@@ -797,7 +862,9 @@ async function runInvestigation(query, subjectGuess) {
     lbSet('compile', 'failed');
     summary.investigatorNote = "The overall assessment could not be compiled. Read the steps above and judge the risk yourself.";
   }
-  return { subject: summary.subject || subjectGuess, steps,
+  const nm = String(summary.investigatorNote || '').match(STRONG_WORDS);
+  const noteChecks = nm ? [`The note says "${nm[0]}". Only a court, regulator or official register can confirm; read it as an assessment.`] : [];
+  return { subject: summary.subject || subjectGuess, steps, noteChecks,
     flagCount: steps.reduce((n, s) => n + (s.flags || []).length, 0),
     riskLevel: String(summary.riskLevel || "MEDIUM").toUpperCase(),
     investigatorNote: summary.investigatorNote || "" };
@@ -947,6 +1014,9 @@ function renderStep(s, i) {
   const fl = (s.flags || []).length
     ? `<ul class="flags">${s.flags.map(f => `<li class="flag">${esc(f)}</li>`).join('')}</ul>`
     : '';
+  const ck = (s.checks || []).length
+    ? `<ul class="checks">${s.checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`
+    : '';
   el.innerHTML = `${clipSvg()}
     <div class="s-num">${esc(s.num || String(i+1).padStart(2,'0'))} · Investigation Step</div>
     <div class="s-label">${esc(s.label)}</div>
@@ -954,6 +1024,7 @@ function renderStep(s, i) {
     <div class="s-sum">${esc(s.summary)}</div>
     <div class="s-det">${esc(s.details)}</div>
     ${fl}
+    ${ck}
     ${buildSourcesHtml(s.sources, i)}`;
   slot.replaceChildren(el);
   setTimeout(() => el.classList.add('in'), 30);
@@ -961,6 +1032,7 @@ function renderStep(s, i) {
 function finishReport(report) {
   document.getElementById('logTitle').textContent = '● Evidence Log — Investigation Complete';
   document.getElementById('noteTxt').textContent = report.investigatorNote || '';
+  document.getElementById('noteChecks').innerHTML = (report.noteChecks || []).map(c => `<li>${esc(c)}</li>`).join('');
   document.getElementById('note').classList.add('in');
   setTimeout(() => {
     document.getElementById('vSubject').textContent = report.subject || document.getElementById('inp1').value || 'Unknown';
@@ -1037,6 +1109,7 @@ function reset() {
   document.getElementById('errBox').classList.remove('on');
   document.getElementById('steps').innerHTML = '';
   document.getElementById('note').classList.remove('in');
+  document.getElementById('noteChecks').innerHTML = '';
   currentReport = null;
   currentVerdict = null;
   pendingVerdict = null; currentReason = ''; currentOverride = false;
@@ -1175,6 +1248,7 @@ function downloadPdf() {
     put(sumLines, 10);
     if (step.details) put(fit(step.details, 8.5, W - 20), 8.5);
     (step.flags || []).forEach(f => put(fit('! ' + f, 8.5, W - 30), 8.5, 14, RED));
+    (step.checks || []).forEach(c => put(fit('CHECK: ' + c, 8.5, W - 30), 8.5, 14, BLUE));
     (step.sources || []).forEach((s, i) => put(fit(`[${i + 1}] ${s.title || ''} ${s.url || ''}`, 7, W - 30), 7, 14));
     y = yy + 2; rule(y);
   });
@@ -1183,6 +1257,7 @@ function downloadPdf() {
   if (currentReport.investigatorNote) {
     section('AI ASSESSMENT');
     field(n++, 'Overall note from the AI (a lead, not a finding)', currentReport.investigatorNote, 9.5);
+    (currentReport.noteChecks || []).forEach(c => field(n++, 'Automatic check', c, 9));
   }
 
   // ── Human review: both options printed, the chosen one circled ──
