@@ -397,7 +397,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
             <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Overconfident wording.</b> The AI sometimes writes "confirmed" when a source only <i>reported</i> something, or adds its own interpretation (e.g. "evading scrutiny") that no source states.</li>
             <li><span class="t-tag open">OPEN</span><b>Registry misreads.</b> It has called a company in liquidation "dissolved" (it isn't until struck off), and read an insolvency firm's address as the company's office.</li>
             <li><span class="t-tag open">OPEN</span><b>Weak sources.</b> It leans on Glassdoor, forums and data-broker sites before primary registers, and often misses red flags that sit in free filings (strike-off notices, late accounts, ownership changes).</li>
-            <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Similar names get mixed up.</b> A one-letter difference (build.ai vs builder.ai) can pull in another company's data, such as an office list.</li>
+            <li><span class="t-tag fixed">IMPROVED v1.5</span><b>Similar names get mixed up.</b> A one-letter difference (build.ai vs builder.ai) can pull in another company's data, such as an office list.</li>
             <li><span class="t-tag fixed">IMPROVED v1.4</span><b>Allegations land on the wrong subject.</b> A real probe into a founder's earlier venture was reported as a probe into the company, with the wrong date.</li>
             <li><span class="t-tag open">OPEN</span><b>Job-scam framing only.</b> The tool asks "is this offer a scam?". It has no company due-diligence mode yet.</li>
             <li><span class="t-tag fixed">FIXED v1.2</span><b>One-click verdicts.</b> A single click could stamp "fraud confirmed" on a low-risk company, or "cleared" on a high-risk one. Now a reason is required, and going against the AI's rating needs an explicit confirmation.</li>
@@ -405,7 +405,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.4</span>5 Dec 2026: a wording guard and a similar-name check. The AI is told to write "confirmed" only for courts, regulators and registers, "reported" for press and "alleged" for unproven claims, and to keep a founder's other companies apart from the subject. On top of that, the page now adds a blue CHECK line (on the card and in the PDF) when a step says "confirmed" without citing a primary record, or when a source is about a company whose name is one or two letters off. These reduce the problems; they don't remove them, so keep checking.</li>
+            <li><span class="t-tag new">v1.5</span>5 Dec 2026: a step that is about a company with a near-identical name (for example builder.ai when you checked build.ai) is now marked "not verified" and gets a CHECK line saying which company it is really about. Its flags stay out of the red-flag count and out of the AI risk rating. The report subject is always exactly what you entered, so the AI can no longer merge it with a similarly named company.</li>
+            <li><span class="t-tag">v1.4</span>5 Dec 2026: a wording guard and a similar-name check. The AI is told to write "confirmed" only for courts, regulators and registers, "reported" for press and "alleged" for unproven claims, and to keep a founder's other companies apart from the subject. On top of that, the page now adds a blue CHECK line (on the card and in the PDF) when a step says "confirmed" without citing a primary record, or when a source is about a company whose name is one or two letters off. These reduce the problems; they don't remove them, so keep checking.</li>
             <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. Results now appear as each check finishes, so you can start reading straight away. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
             <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
@@ -655,7 +656,7 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.4 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.5 · 5 Dec 2026';
 let currentReport = null;
 let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
@@ -734,7 +735,8 @@ Return ONLY valid JSON, no markdown, no text outside the JSON:
 const COMPILE_SYS = `You are a senior financial crime investigator. You receive the findings of seven investigation steps on one subject.
 Do not add facts that are not in the findings. Weigh the flags and give an overall risk rating.
 Wording: write "confirmed" only for facts from a court, regulator or official register that you cite. For press reports write "reported by [outlet]"; for claims not yet proven write "alleged". Do not add your own interpretation (for example "to evade scrutiny") unless a source says it.
-Return ONLY valid JSON, no markdown: {"subject":"name of the company or listing","riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
+The subject is exactly what the user entered. Do not rename it or merge it with a company that has a similar name.
+Return ONLY valid JSON, no markdown: {"riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
 
 // One request, following pause_turn until the model finishes.
 async function callClaude(body, invId) {
@@ -821,6 +823,39 @@ function nameChecks(step, subject) {
   return out;
 }
 
+// v1.5: a step whose headline, or most of whose sources, are about a near-identical
+// name (builder.ai for build.ai) is about another company. It is marked not verified
+// and its flags stay out of the count and the AI rating.
+function nearName(text, base) {
+  const words = [...String(text || '').matchAll(/[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]/g)].map(m => m[0].toLowerCase());
+  for (const w of words) {
+    const cb = w.replace(/\.[a-z]{2,}(\.[a-z]{2})?$/, '');
+    if (cb.length < 4) continue;
+    const d = lev(cb, base);
+    if (d >= 1 && d <= 2) return w;
+  }
+  return '';
+}
+function otherEntityCheck(step, subject) {
+  const key = nameKey(subject), base = key.replace(/\.[a-z]{2,}$/, '');
+  if (base.length < 5 || step.status === 'unknown') return;
+  const safe = base.replace(/[.*+?^$(){}|[\]\\]/g, m => '\\' + m);
+  const exact = new RegExp('(^|[^a-z0-9])' + safe + '([^a-z0-9]|$)', 'i');
+  let other = exact.test(step.summary || '') ? '' : nearName(step.summary, base);
+  if (!other) {
+    const src = step.sources || [];
+    const exactN = src.filter(x => exact.test(`${x.title || ''} ${x.url || ''}`)).length;
+    const near = src.map(x => nearName(`${x.title || ''} ${x.url || ''}`, base)).filter(Boolean);
+    if (exactN === 0 && near.length && near.length * 2 >= src.length && !exact.test(step.details || '')) other = near[0];
+  }
+  if (!other) return;
+  step.otherEntity = other;
+  step.status = 'unknown';
+  step.checks = step.checks || [];
+  step.checks.unshift(`This step is about "${other}", not "${key}". It is marked not verified, and its flags are left out of the count and the AI rating until you confirm they are the same company.`);
+}
+const countedFlags = steps => steps.reduce((n, s) => n + (s.otherEntity ? 0 : (s.flags || []).length), 0);
+
 async function runArea(a, i, query, invId, subject) {
   lbSet(a.id, 'running');
   try {
@@ -832,6 +867,7 @@ async function runArea(a, i, query, invId, subject) {
     }, invId);
     const step = { ...parseJsonObject(raw), id: a.id, label: a.label, num: a.num };
     step.checks = [...wordingChecks(step), ...nameChecks(step, subject)];
+    otherEntityCheck(step, subject);
     lbSet(a.id, 'done');
     renderStep(step, i);
     return step;
@@ -854,7 +890,8 @@ async function runInvestigation(query, subjectGuess) {
   try {
     const raw = await callClaude({
       model: MODEL, max_tokens: 600, system: COMPILE_SYS,
-      messages: [{ role: "user", content: `Subject: ${query}\n\nFindings:\n${JSON.stringify(steps.map(({sources, ...s}) => s))}` }]
+      messages: [{ role: "user", content: `Subject: ${query}\n\nFindings:\n${JSON.stringify(steps.map(({sources, checks, ...s}) => s.otherEntity
+        ? { num: s.num, label: s.label, status: 'unknown', summary: `Left out: this step was about ${s.otherEntity}, a different name.` } : s))}` }]
     }, invId);
     summary = { ...summary, ...parseJsonObject(raw) };
     lbSet('compile', 'done');
@@ -864,8 +901,8 @@ async function runInvestigation(query, subjectGuess) {
   }
   const nm = String(summary.investigatorNote || '').match(STRONG_WORDS);
   const noteChecks = nm ? [`The note says "${nm[0]}". Only a court, regulator or official register can confirm; read it as an assessment.`] : [];
-  return { subject: summary.subject || subjectGuess, steps, noteChecks,
-    flagCount: steps.reduce((n, s) => n + (s.flags || []).length, 0),
+  return { subject: subjectGuess, steps, noteChecks,
+    flagCount: countedFlags(steps),
     riskLevel: String(summary.riskLevel || "MEDIUM").toUpperCase(),
     investigatorNote: summary.investigatorNote || "" };
 }
@@ -1224,7 +1261,7 @@ function downloadPdf() {
 
   section('SUBJECT');
   field(1, 'Company, job listing or URL investigated', currentReport.subject || document.getElementById('inp1').value || 'Unknown', 11);
-  const flagCount = (currentReport.steps || []).reduce((n, s) => n + (s.flags || []).length, 0);
+  const flagCount = countedFlags(currentReport.steps || []);
   pair([2, 'Date filed (UTC)', new Date().toISOString().slice(0, 16).replace('T', ' ')], [3, 'AI risk rating', (aiRisk() || 'not given')]);
   pair([4, 'Checks run', `${(currentReport.steps || []).length} of 7`], [5, 'Red flags raised', String(flagCount)]);
 
