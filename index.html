@@ -390,7 +390,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified.</li>
+            <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
             <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
             <li><span class="t-tag new">v1.0</span>17 May 2026: first release, built from the WhiteBridge fake crypto job investigation.</li>
@@ -1038,218 +1038,176 @@ function reset() {
 }
 
 // ── PDF EXPORT ──────────────────────────────────────────────
-// Uses jsPDF (loaded via CDN below). Generates a clean case report
-// in the same navy/courier aesthetic as the in-app folder UI.
+// Uses jsPDF (loaded via CDN). Laid out as a ruled paper form: red rules and
+// labels on cream paper, typewriter fill-ins, the reviewer's verdict circled by
+// hand, and a blue rubber stamp with the contact address.
 function downloadPdf() {
-  if (!currentReport) {
-    alert('No investigation data available to export.');
-    return;
-  }
-  if (typeof window.jspdf === 'undefined') {
-    alert('PDF library still loading — try again in a moment.');
-    return;
-  }
+  if (!currentReport) { alert('No investigation data available to export.'); return; }
+  if (typeof window.jspdf === 'undefined') { alert('PDF library still loading — try again in a moment.'); return; }
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
+  const FX = 40, FY = 40, FW = PW - 80, FB = PH - 52;   // form frame
+  const L = FX + 12, R = FX + FW - 12, W = R - L;        // inner content box
+  const PAPER = [245, 242, 230], RED = [204, 58, 40], TYPE = [52, 52, 52], PEN = [24, 24, 28], BLUE = [58, 96, 170];
+  const rgb = (f, c) => doc[f](c[0], c[1], c[2]);
+  let y = FY;
 
-  const PAGE_W = doc.internal.pageSize.getWidth();
-  const PAGE_H = doc.internal.pageSize.getHeight();
-  const M = 50;
-  const CONTENT_W = PAGE_W - M * 2;
-  const NAVY = [26, 54, 96];
-  const RED  = [184, 28, 20];
-  const GREEN = [0, 107, 70];
-  const INK  = [28, 21, 8];
-  const INK2 = [90, 78, 53];
-  let y = M;
-
-  function setColor(rgb) { doc.setTextColor(rgb[0], rgb[1], rgb[2]); }
-  function setFill(rgb)  { doc.setFillColor(rgb[0], rgb[1], rgb[2]); }
-  function setDraw(rgb)  { doc.setDrawColor(rgb[0], rgb[1], rgb[2]); }
-  function ensure(space) { if (y + space > PAGE_H - M) { doc.addPage(); y = M; } }
-  function writeWrapped(text, x, maxW, lineH) {
-    const lines = doc.splitTextToSize(text || '', maxW);
-    lines.forEach(ln => { ensure(lineH); doc.text(ln, x, y); y += lineH; });
+  function paper() { rgb('setFillColor', PAPER); doc.rect(0, 0, PW, PH, 'F'); }
+  function rule(yy, x1 = FX, x2 = FX + FW, w = 0.7) { rgb('setDrawColor', RED); doc.setLineWidth(w); doc.line(x1, yy, x2, yy); }
+  function vrule(x, y1, y2) { rgb('setDrawColor', RED); doc.setLineWidth(0.7); doc.line(x, y1, x, y2); }
+  function label(t, x, yy, opts) { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); rgb('setTextColor', RED); doc.text(t, x, yy, opts); }
+  function typed(t, x, yy, size = 10, opts) { doc.setFont('courier', 'normal'); doc.setFontSize(size); rgb('setTextColor', TYPE); doc.text(t, x, yy, opts); }
+  function newPage() { doc.addPage(); paper(); y = FY; rule(FY, FX, FX + FW, 1.4); y += 4; }
+  function ensure(h) { if (y + h > FB - 6) newPage(); }
+  function section(t, keep = 70) {
+    ensure(keep);   // keep the heading with the first rows under it
+    if (y > FY + 6) rule(y, FX, FX + FW, 1.4);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); rgb('setTextColor', RED);
+    doc.text(t, PW / 2, y + 12, { align: 'center', charSpace: 0.8 });
+    y += 18; rule(y);
+  }
+  // A full-width field: red label on top, typewritten value below, rule underneath
+  function field(n, lab, value, size = 10) {
+    doc.setFont('courier', 'normal'); doc.setFontSize(size);
+    const lines = doc.splitTextToSize(String(value || '-'), W - 20);
+    ensure(16 + lines.length * (size + 3));
+    label(`${n}. ${lab}`, L, y + 9);
+    let yy = y + 22;
+    lines.forEach(ln => { typed(ln, L + 10, yy, size); yy += size + 3; });
+    y = yy + 2; rule(y);
+  }
+  // Two fields side by side
+  function pair(a, b) {
+    ensure(34);
+    const mid = FX + FW / 2;
+    label(`${a[0]}. ${a[1]}`, L, y + 9); typed(String(a[2]), L + 10, y + 23);
+    label(`${b[0]}. ${b[1]}`, mid + 12, y + 9); typed(String(b[2]), mid + 22, y + 23);
+    vrule(mid, y, y + 32); y += 32; rule(y);
+  }
+  // Hand-drawn pen loop around a word (rough, tilted, overshooting like a real circle)
+  function penCircle(cx, cy, rx, ry) {
+    rgb('setDrawColor', PEN); doc.setLineWidth(1.5); doc.setLineCap('round');
+    const tilt = -0.05, start = 2.6, sweep = Math.PI * 2 * 1.12, N = 70;
+    let prev = null;
+    for (let i = 0; i <= N; i++) {
+      const t = start + sweep * i / N;
+      const k = 1 + 0.07 * Math.sin(t * 3 + 1) + 0.05 * i / N;   // wobble, and the end runs wider
+      const ex = rx * k * Math.cos(t), ey = ry * k * Math.sin(t);
+      const p = [cx + ex * Math.cos(tilt) - ey * Math.sin(tilt), cy + ex * Math.sin(tilt) + ey * Math.cos(tilt)];
+      if (prev) doc.line(prev[0], prev[1], p[0], p[1]);
+      prev = p;
+    }
+  }
+  // Blue rubber stamp, slightly rotated, with the contact address
+  function stamp(cx, cy) {
+    const a = -4 * Math.PI / 180, w = 250, h = 92;
+    const rot = (dx, dy) => [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)];
+    if (doc.GState) doc.setGState(new doc.GState({ opacity: 0.82 }));
+    rgb('setDrawColor', BLUE); rgb('setTextColor', BLUE);
+    [[w / 2, h / 2, 2.2], [w / 2 - 5, h / 2 - 5, 0.8]].forEach(([hw, hh, lw]) => {
+      doc.setLineWidth(lw);
+      const c = [rot(-hw, -hh), rot(hw, -hh), rot(hw, hh), rot(-hw, hh)];
+      c.forEach((p, i) => { const q = c[(i + 1) % 4]; doc.line(p[0], p[1], q[0], q[1]); });
+    });
+    const line = (txt, dy, font, size) => {
+      doc.setFont('helvetica', font); doc.setFontSize(size);
+      const tw = doc.getTextWidth(txt); const p = rot(-tw / 2, dy);
+      doc.text(txt, p[0], p[1], { angle: 4 });
+    };
+    line('Questions or corrections should be', -24, 'normal', 10.5);
+    line('SENT via E-MAIL to', -10, 'bold', 10.5);
+    line('gintare@ajatauaml.com', 16, 'bold', 19);
+    line('Scamnot Risk Check · ajatau', 34, 'normal', 7.5);
+    if (doc.GState) doc.setGState(new doc.GState({ opacity: 1 }));
   }
 
-  // Header bar
-  setFill(NAVY);
-  doc.rect(0, 0, PAGE_W, 70, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(232, 230, 223);
-  doc.text('AJATAUA — RISK CHECK REPORT', M, 32);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(180, 200, 230);
-  doc.text(currentCaseNum, M, 50);
-  doc.text('Filed: ' + new Date().toISOString().split('T')[0], PAGE_W - M, 50, { align: 'right' });
-  y = 95;
+  // ── Page 1 header ──
+  paper();
+  rule(FY, FX, FX + FW, 1.4);
+  const caseBoxX = FX + FW - 120;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); rgb('setTextColor', RED);
+  doc.text('RISK CHECK REPORT', L, FY + 26);
+  label('issued through ajatau  ·  Scamnot Risk Check ' + SCAMNOT_VERSION.split(' ·')[0] + '  ·  OSINT Desk', L, FY + 40);
+  vrule(caseBoxX, FY, FY + 50);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); rgb('setTextColor', RED);
+  doc.text('CASE No.', caseBoxX + 60, FY + 14, { align: 'center' });
+  typed(currentCaseNum, caseBoxX + 60, FY + 34, 10, { align: 'center' });
+  y = FY + 50; rule(y);
 
-  // Subject
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  setColor(INK2);
-  doc.text('SUBJECT', M, y); y += 14;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  setColor(INK);
-  writeWrapped(currentReport.subject || document.getElementById('inp1').value || 'Unknown', M, CONTENT_W, 17);
-  y += 6;
+  section('SUBJECT');
+  field(1, 'Company, job listing or URL investigated', currentReport.subject || document.getElementById('inp1').value || 'Unknown', 11);
+  const flagCount = (currentReport.steps || []).reduce((n, s) => n + (s.flags || []).length, 0);
+  pair([2, 'Date filed (UTC)', new Date().toISOString().slice(0, 16).replace('T', ' ')], [3, 'AI risk rating', (aiRisk() || 'not given')]);
+  pair([4, 'Checks run', `${(currentReport.steps || []).length} of 7`], [5, 'Red flags raised', String(flagCount)]);
 
-  // Risk badge
-  if (currentReport.riskLevel) {
-    const rl = currentReport.riskLevel.toUpperCase();
-    const badgeColor = rl === 'HIGH' ? RED : rl === 'LOW' ? GREEN : [180, 140, 30];
-    setFill(badgeColor);
-    doc.rect(M, y, 90, 18, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(255, 255, 255);
-    doc.text('RISK: ' + rl, M + 8, y + 12);
-    y += 28;
-  }
-
-  // Investigator note (boxed)
-  if (currentReport.investigatorNote) {
-    const noteLines = doc.splitTextToSize(currentReport.investigatorNote, CONTENT_W - 20);
-    const noteH = 22 + noteLines.length * 12 + 8;
-    ensure(noteH);
-    setFill([245, 240, 225]);
-    setDraw(INK2);
-    doc.setLineWidth(0.5);
-    doc.rect(M, y, CONTENT_W, noteH, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    setColor(NAVY);
-    doc.text('INVESTIGATOR ASSESSMENT', M + 10, y + 14);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    setColor(INK);
-    let ny = y + 30;
-    noteLines.forEach(ln => { doc.text(ln, M + 10, ny); ny += 12; });
-    y += noteH + 14;
-  }
-
-  // 7 investigation steps
+  // ── Findings ──
+  section('FINDINGS');
+  let n = 6;
   (currentReport.steps || []).forEach(step => {
-    ensure(70);
-
-    setFill(NAVY);
-    doc.rect(M, y, 32, 22, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(232, 230, 223);
-    doc.text(step.num || '--', M + 7, y + 15);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    setColor(INK);
-    doc.text(step.label || '', M + 42, y + 15);
-
     const status = (step.status || 'unknown').toUpperCase();
-    const statColor = status === 'FLAGGED' ? RED : status === 'CLEAR' ? GREEN : INK2;
-    const statW = doc.getTextWidth(status) + 14;
-    setFill(statColor);
-    doc.rect(PAGE_W - M - statW, y + 2, statW, 18, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(255, 255, 255);
-    doc.text(status, PAGE_W - M - statW + 7, y + 14);
-
-    y += 32;
-
-    if (step.summary) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      setColor(INK);
-      writeWrapped(step.summary, M, CONTENT_W, 13);
-      y += 2;
-    }
-    if (step.details) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      setColor(INK2);
-      writeWrapped(step.details, M, CONTENT_W, 12);
-      y += 4;
-    }
-    if (step.flags && step.flags.length) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      setColor(RED);
-      ensure(14);
-      doc.text('FLAGS:', M, y); y += 12;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      step.flags.forEach(f => {
-        const lines = doc.splitTextToSize('• ' + f, CONTENT_W - 10);
-        lines.forEach(ln => { ensure(12); doc.text(ln, M + 10, y); y += 12; });
-      });
-      y += 2;
-    }
-    if (step.sources && step.sources.length) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7);
-      setColor(INK2);
-      ensure(14);
-      doc.text('SOURCES:', M, y); y += 11;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      step.sources.forEach((s, i) => {
-        const line = `[${i + 1}] ${s.title || ''} — ${s.url || ''}`;
-        const lines = doc.splitTextToSize(line, CONTENT_W - 10);
-        lines.forEach(ln => { ensure(11); setColor(NAVY); doc.text(ln, M + 10, y); y += 10; });
-      });
-    }
-
-    y += 8;
-    setDraw([0, 0, 0]);
-    doc.setLineWidth(0.3);
-    doc.line(M, y, PAGE_W - M, y);
-    y += 14;
+    const fit = (t, size, w) => { doc.setFont('courier', 'normal'); doc.setFontSize(size); return doc.splitTextToSize(t, w); };
+    const sumLines = fit(step.summary || '', 10, W - 20);
+    ensure(40 + sumLines.length * 12);
+    label(`${n++}. ${step.num || ''} · ${step.label || ''}`, L, y + 9);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+    rgb('setTextColor', status === 'FLAGGED' ? RED : TYPE);
+    doc.text(status === 'FLAGGED' ? 'FLAGGED' : status === 'CLEAR' ? 'CLEAR' : 'NOT VERIFIED', R, y + 9, { align: 'right' });
+    let yy = y + 22;
+    const put = (lines, size, indent = 10, color = TYPE) => lines.forEach(ln => {
+      if (yy + size > FB - 6) { y = yy; newPage(); yy = y + 12; }
+      doc.setFont('courier', 'normal'); doc.setFontSize(size); rgb('setTextColor', color); doc.text(ln, L + indent, yy); yy += size + 3;
+    });
+    put(sumLines, 10);
+    if (step.details) put(fit(step.details, 8.5, W - 20), 8.5);
+    (step.flags || []).forEach(f => put(fit('! ' + f, 8.5, W - 30), 8.5, 14, RED));
+    (step.sources || []).forEach((s, i) => put(fit(`[${i + 1}] ${s.title || ''} ${s.url || ''}`, 7, W - 30), 7, 14));
+    y = yy + 2; rule(y);
   });
 
-  // Review record: AI rating and human verdict side by side, with the reason
-  if (currentVerdict) {
-    const isScam = currentVerdict === 'scam';
-    const stampColor = isScam ? RED : GREEN;
-    const stampText = isScam ? 'ESCALATED: TREAT AS HIGH RISK' : 'NO CONCERNS FOUND ON THIS EVIDENCE';
-    const reasonLines = doc.splitTextToSize('Reviewer’s reason: ' + currentReason, CONTENT_W - 24);
-    const boxH = 70 + reasonLines.length * 12 + (currentOverride ? 14 : 0);
-    ensure(boxH + 20);
-    setDraw(stampColor);
-    doc.setLineWidth(3);
-    doc.rect(M, y, CONTENT_W, boxH);
-    setColor(stampColor);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text('HUMAN VERDICT: ' + stampText, PAGE_W / 2, y + 26, { align: 'center' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text('AI risk rating: ' + (aiRisk() || 'not given') + '   ·   Reviewed ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
-             PAGE_W / 2, y + 44, { align: 'center' });
-    let ry = y + 62;
-    if (currentOverride) {
-      doc.setFont('helvetica', 'bold');
-      doc.text('The reviewer’s verdict overrides the AI’s risk rating.', PAGE_W / 2, ry, { align: 'center' });
-      doc.setFont('helvetica', 'normal');
-      ry += 14;
-    }
-    setColor([40, 40, 40]);
-    doc.text(reasonLines, M + 12, ry);
-    y += boxH + 20;
+  // ── Assessment ──
+  if (currentReport.investigatorNote) {
+    section('AI ASSESSMENT');
+    field(n++, 'Overall note from the AI (a lead, not a finding)', currentReport.investigatorNote, 9.5);
   }
 
-  // Footer on every page
-  const pageCount = doc.internal.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
+  // ── Human review: both options printed, the chosen one circled ──
+  section('HUMAN REVIEW', 130);
+  label(`${n++}. Reviewer's verdict (circle one)`, L, y + 9);
+  const opts = [['scam', 'ESCALATE: TREAT AS HIGH RISK'], ['legit', 'NO CONCERNS FOUND']];
+  const colW = W / 2, oy = y + 36;
+  opts.forEach(([key, txt], i) => {
+    const cx = L + colW * i + colW / 2;
+    doc.setFont('courier', 'bold'); doc.setFontSize(11);
+    rgb('setTextColor', currentVerdict === key ? TYPE : [150, 146, 136]);
+    doc.text(txt, cx, oy, { align: 'center' });
+    if (currentVerdict === key) penCircle(cx, oy - 4, doc.getTextWidth(txt) / 2 + 24, 17);
+  });
+  vrule(L + colW, y + 16, y + 52);
+  y += 58; rule(y);
+  if (currentVerdict) {
+    if (currentOverride) field(n++, 'Override', "The reviewer's verdict goes against the AI's risk rating.", 9.5);
+    field(n++, "Reviewer's reason", currentReason, 9.5);
+    pair([n++, 'Reviewed (UTC)', new Date().toISOString().slice(0, 16).replace('T', ' ')], [n++, 'Reviewer signature', '']);
+  } else {
+    field(n++, "Reviewer's reason", 'Not reviewed yet. No verdict was given before this report was exported.', 9.5);
+  }
+
+  // ── Stamp: overlaps the bottom edge of the form, like a real stamp ──
+  if (y + 110 > FB - 6) newPage();
+  const formEnd = y;
+  stamp(R - 140, formEnd + 42);
+
+  // Frame sides, bottom rule and footer on every page
+  const pages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
     doc.setPage(p);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    setColor(INK2);
-    doc.text('ajatauaml.com · Generated by Scamnot Risk Check ' + SCAMNOT_VERSION.split(' ·')[0] + ' · AI findings are leads, not facts', M, PAGE_H - 20);
-    doc.text(`Page ${p} of ${pageCount}`, PAGE_W - M, PAGE_H - 20, { align: 'right' });
+    rgb('setDrawColor', RED); doc.setLineWidth(1.4);
+    const yb = p === pages ? formEnd : FB;
+    doc.line(FX, FY, FX, yb); doc.line(FX + FW, FY, FX + FW, yb); doc.line(FX, yb, FX + FW, yb);
+    label('ajatau · Scamnot Risk Check · AI findings are leads, not facts. Check every flag against a primary record.', FX, PH - 30);
+    label(`Page ${p} of ${pages}`, FX + FW, PH - 30, { align: 'right' });
   }
 
   doc.save(`${currentCaseNum}.pdf`);
