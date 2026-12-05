@@ -1186,7 +1186,11 @@ function downloadPdf() {
   }
 
   // ── Human review: both options printed, the chosen one circled ──
-  section('HUMAN REVIEW', 130);
+  // Keep the whole review and the stamp under it together on one page
+  doc.setFont('courier', 'normal'); doc.setFontSize(9.5);
+  const reasonH = 22 + doc.splitTextToSize(String(currentReason || 'Not reviewed yet.'), W - 20).length * 12.5;
+  const reviewH = 18 + 58 + (currentOverride ? 38 : 0) + reasonH + 32;
+  section('HUMAN REVIEW', reviewH + 110);
   label(`${n++}. Reviewer's verdict (circle one)`, L, y + 9);
   const opts = [['scam', 'ESCALATE: TREAT AS HIGH RISK'], ['legit', 'NO CONCERNS FOUND']];
   const colW = W / 2, oy = y + 36;
@@ -1208,9 +1212,12 @@ function downloadPdf() {
   }
 
   // ── Stamp: overlaps the bottom edge of the form, like a real stamp ──
-  if (y + 110 > FB - 6) newPage();
+  // Never on a page of its own: if there's no room under the form, it goes over
+  // the bottom-right of the form (the empty signature box), as a real stamp would.
   const formEnd = y;
-  stamp(R - 140, formEnd + 42);
+  let stampY = formEnd + 42;
+  if (stampY + 56 > PH - 44) stampY = Math.min(formEnd - 20, PH - 100);
+  stamp(R - 140, stampY);
 
   // Frame sides, bottom rule and footer on every page
   const pages = doc.internal.getNumberOfPages();
