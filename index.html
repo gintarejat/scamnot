@@ -143,14 +143,14 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .v-record:disabled{opacity:.35;cursor:not-allowed}
 /* KNOWN ISSUES + CHANGELOG card (see-through, opens on click) */
 .trust{margin:0 0 1.4rem;border:2px dashed rgba(20,20,20,.45);background:rgba(255,255,255,.35);backdrop-filter:blur(2px);font-size:11px;line-height:1.55}
-.trust summary{cursor:pointer;list-style:none;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.trust summary{cursor:pointer;list-style:none;padding:12px 14px;display:flex;gap:10px;align-items:center}
 .trust summary::-webkit-details-marker{display:none}
 .trust summary::before{content:"▸";color:var(--red);font-weight:bold;font-size:20px;line-height:1;width:14px;flex:none;text-align:center}
 .trust .t-warn{font-size:22px;line-height:1;flex:none}
 .trust[open] summary::before{content:"▾"}
 .trust .t-title{font-family:'Archivo Black',sans-serif;font-size:12px;line-height:1.35;letter-spacing:.06em;text-transform:uppercase}
-.trust .t-sub{display:block;margin-top:2px;font-size:10px;color:var(--ink2)}
-.trust .t-ver{flex-basis:100%;margin-top:2px;padding-top:7px;border-top:1px dashed rgba(20,20,20,.18);font-family:'Archivo Black',sans-serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.trust .t-sub{display:block;margin-top:5px;font-family:'Special Elite','Courier New',Courier,monospace;font-size:9px;font-weight:400;letter-spacing:.22em;color:var(--ink)}
+.trust .t-ver{margin-left:auto;align-self:flex-end;font-family:'Special Elite','Courier New',Courier,monospace;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
 .trust .t-body{padding:0 14px 12px;border-top:1px dashed rgba(20,20,20,.3)}
 .trust h4{font-family:'Archivo Black',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:12px 0 4px}
 .trust ul{margin:0;padding-left:18px}.trust li{margin:2px 0}
