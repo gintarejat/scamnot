@@ -72,7 +72,7 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .lb-seg.done{background:var(--ink)}
 .lb-seg.failed{background:repeating-linear-gradient(-45deg,var(--red) 0 4px,rgba(228,22,27,.35) 4px 8px)}
 @keyframes lbStripe{to{background-position:17px 0}}
-.lb-tasks{list-style:none;margin:14px 0 0;padding:0;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.lb-tasks{display:none;list-style:none;margin:14px 0 0;padding:0;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
 .lb-tasks li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed rgba(20,20,20,.14);color:rgba(20,20,20,.45)}
 .lb-tasks li.running,.lb-tasks li.done{color:var(--ink)}
 .lb-tasks li.failed{color:var(--red)}
@@ -85,6 +85,14 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .lb-name{flex:1}
 .lb-st{font-size:9px;opacity:.8}
 @media(prefers-reduced-motion:reduce){.lb-seg.running,.lb-tasks li.running .lb-ico{animation:none}}
+
+/* Placeholder card shown in a step's slot until its check finishes */
+.step-wait{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:11px;border:1.5px dashed rgba(20,20,20,.25);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:rgba(20,20,20,.55);animation:swPulse 1.6s ease-in-out infinite}
+.sw-num{font-family:'Archivo Black',sans-serif;letter-spacing:.04em}
+.sw-name{flex:1}
+.sw-st{font-size:9px}
+@keyframes swPulse{50%{background:rgba(20,20,20,.04)}}
+@media(prefers-reduced-motion:reduce){.step-wait{animation:none}}
 
 /* LOG */
 .log{display:none}
@@ -390,7 +398,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
+            <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. Results now appear as each check finishes, so you can start reading straight away. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
             <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
             <li><span class="t-tag new">v1.0</span>17 May 2026: first release, built from the WhiteBridge fake crypto job investigation.</li>
@@ -428,7 +436,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
       </div>
 
       <div class="log" id="log">
-        <div class="log-title">● Evidence Log — Investigation Complete</div>
+        <div class="log-title" id="logTitle">● Evidence Log — Investigation Complete</div>
         <div id="steps"></div>
         <div class="note" id="note">
           <span class="note-lbl">Investigator Assessment</span>
@@ -749,7 +757,7 @@ function parseJsonObject(raw) {
   return JSON.parse(clean.slice(a, b + 1));
 }
 
-async function runArea(a, query, invId) {
+async function runArea(a, i, query, invId) {
   lbSet(a.id, 'running');
   try {
     const raw = await callClaude({
@@ -758,21 +766,24 @@ async function runArea(a, query, invId) {
       system: areaSystem(a),
       messages: [{ role: "user", content: query }]
     }, invId);
-    const step = parseJsonObject(raw);
+    const step = { ...parseJsonObject(raw), id: a.id, label: a.label, num: a.num };
     lbSet(a.id, 'done');
-    return { ...step, id: a.id, label: a.label, num: a.num };
+    renderStep(step, i);
+    return step;
   } catch (e) {
     if (e.status === 429) throw e;           // rate limit: stop the whole run
     lbSet(a.id, 'failed');
-    return { id: a.id, label: a.label, num: a.num, status: "unknown",
+    const step = { id: a.id, label: a.label, num: a.num, status: "unknown",
       summary: "This step could not be completed.", details: `The search for this area failed (${e.message}). Check it by hand.`,
       flags: [], sources: [] };
+    renderStep(step, i);
+    return step;
   }
 }
 
 async function runInvestigation(query, subjectGuess) {
   const invId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-  const steps = await Promise.all(AREAS.map(a => runArea(a, query, invId)));
+  const steps = await Promise.all(AREAS.map((a, i) => runArea(a, i, query, invId)));
   lbSet('compile', 'running');
   let summary = { subject: subjectGuess, riskLevel: "MEDIUM", investigatorNote: "" };
   try {
@@ -862,16 +873,22 @@ async function go() {
   document.getElementById('note').classList.remove('in');
   document.getElementById('goBtn').disabled = true;
   lbInit([...AREAS, COMPILE_TASK]);
+  document.querySelector('.lb-title').textContent = 'Investigation in progress';
+  document.getElementById('logTitle').textContent = '● Evidence Log — results coming in';
+  prepareSlots(AREAS.length);
+  document.getElementById('log').classList.add('on');
 
   try {
     const report = await runInvestigation(query, t.split('\n')[0].slice(0, 80));
     currentReport = report;
     lbStop();
-    document.getElementById('loading').classList.remove('on');
-    showReport(report);
+    document.querySelector('.lb-title').textContent = 'Investigation complete';
+    finishReport(report);
   } catch(e) {
     lbStop();
     document.getElementById('loading').classList.remove('on');
+    document.getElementById('log').classList.remove('on');
+    document.getElementById('steps').innerHTML = '';
     document.getElementById('formSec').style.display = 'block';
     document.getElementById('goBtn').disabled = false;
     const eb = document.getElementById('errBox');
@@ -910,48 +927,46 @@ function toggleSrc(panelId, btnId) {
   btn.classList.toggle('open', isOpen);
 }
 
-function showReport(report) {
-  document.getElementById('log').classList.add('on');
+// Cards appear one by one as each check finishes; each has a fixed slot so the
+// order on the page stays 01-07 whatever order the checks finish in.
+function esc(t) { return String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function prepareSlots(n) {
   const con = document.getElementById('steps');
-
-  if (report._truncated) {
-    const warn = document.createElement('div');
-    warn.style.cssText = 'font-size:9px;letter-spacing:.1em;color:var(--red);background:rgba(228,22,27,.07);border:1.5px solid rgba(228,22,27,.5);padding:7px 10px;margin-bottom:12px';
-    warn.textContent = '⚠ Response was truncated — partial results shown below. Some steps may be missing.';
-    con.appendChild(warn);
+  con.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.id = 'slot-' + i;
+    d.innerHTML = `<div class="step-wait"><span class="sw-num">${AREAS[i].num}</span><span class="sw-name">${AREAS[i].task}</span><span class="sw-st">searching…</span></div>`;
+    con.appendChild(d);
   }
-
-  (report.steps || []).forEach((s, i) => {
-    const el = document.createElement('div');
-    el.className = `step ${s.status === 'flagged' ? 'flagged' : s.status === 'clear' ? 'clear' : ''}`;
-    const fl = (s.flags || []).length
-      ? `<ul class="flags">${s.flags.map(f => `<li class="flag">${f}</li>`).join('')}</ul>`
-      : '';
-    const srcs = buildSourcesHtml(s.sources, i);
-    el.innerHTML = `${clipSvg()}
-      <div class="s-num">${s.num || String(i+1).padStart(2,'0')} · Investigation Step</div>
-      <div class="s-label">${s.label}</div>
-      <span class="s-badge ${badgeCls(s.status)}">${badgeTxt(s.status)}</span>
-      <div class="s-sum">${s.summary || ''}</div>
-      <div class="s-det">${s.details || ''}</div>
-      ${fl}
-      ${srcs}`;
-    con.appendChild(el);
-    setTimeout(() => el.classList.add('in'), 100 + i * 400);
-  });
-
-  const base = 100 + (report.steps || []).length * 400;
-  setTimeout(() => {
-    const n = document.getElementById('note');
-    n.classList.add('in');
-    document.getElementById('noteTxt').textContent = report.investigatorNote || '';
-  }, base + 200);
-
+}
+function renderStep(s, i) {
+  const slot = document.getElementById('slot-' + i);
+  if (!slot) return;
+  const el = document.createElement('div');
+  el.className = `step ${s.status === 'flagged' ? 'flagged' : s.status === 'clear' ? 'clear' : ''}`;
+  const fl = (s.flags || []).length
+    ? `<ul class="flags">${s.flags.map(f => `<li class="flag">${esc(f)}</li>`).join('')}</ul>`
+    : '';
+  el.innerHTML = `${clipSvg()}
+    <div class="s-num">${esc(s.num || String(i+1).padStart(2,'0'))} · Investigation Step</div>
+    <div class="s-label">${esc(s.label)}</div>
+    <span class="s-badge ${badgeCls(s.status)}">${badgeTxt(s.status)}</span>
+    <div class="s-sum">${esc(s.summary)}</div>
+    <div class="s-det">${esc(s.details)}</div>
+    ${fl}
+    ${buildSourcesHtml(s.sources, i)}`;
+  slot.replaceChildren(el);
+  setTimeout(() => el.classList.add('in'), 30);
+}
+function finishReport(report) {
+  document.getElementById('logTitle').textContent = '● Evidence Log — Investigation Complete';
+  document.getElementById('noteTxt').textContent = report.investigatorNote || '';
+  document.getElementById('note').classList.add('in');
   setTimeout(() => {
     document.getElementById('vSubject').textContent = report.subject || document.getElementById('inp1').value || 'Unknown';
     document.getElementById('vRisk').textContent = (report.riskLevel || 'not given').toUpperCase();
     document.getElementById('verdict').classList.add('on');
-  }, base + 900);
+  }, 500);
 }
 
 // Human verdict: a reason is required, and a verdict that contradicts the AI's
@@ -1015,6 +1030,7 @@ function reset() {
   document.getElementById('formSec').style.display = 'block';
   document.getElementById('goBtn').disabled = false;
   document.getElementById('log').classList.remove('on');
+  document.getElementById('loading').classList.remove('on');
   document.getElementById('verdict').classList.remove('on');
   document.getElementById('verdict').style.display = '';
   document.getElementById('stampWrap').classList.remove('on');
