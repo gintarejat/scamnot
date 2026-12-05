@@ -127,6 +127,7 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .flags{list-style:none}
 .flag{font-size:10px;color:var(--red);padding:1px 0}
 .flag::before{content:'▸ ';font-weight:bold}
+.flag.fnote{color:#7a756a;opacity:1}.flag.fnote::before{content:'– ';font-weight:normal}
 
 /* SOURCES */
 .src-btn{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-family:var(--font);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--navy);background:transparent;border:1px solid var(--navy);padding:3px 9px;cursor:pointer;transition:all .15s;opacity:.8}
@@ -405,7 +406,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.5</span>5 Dec 2026: a step that is about a company with a near-identical name (for example builder.ai when you checked build.ai) is now marked "not verified" and gets a CHECK line saying which company it is really about. Its flags stay out of the red-flag count and out of the AI risk rating. The report subject is always exactly what you entered, so the AI can no longer merge it with a similarly named company.</li>
+            <li><span class="t-tag new">v1.6</span>5 Dec 2026: the red-flag count now counts only warnings. Notes such as "Similar name found: …, not the same entity" or "domain age: unknown" show in grey and are left out of the count, and a step with only notes is marked "not verified" instead of flagged. The reviewer's reason box no longer brings back text from an earlier report after a page reload.</li>
+            <li><span class="t-tag">v1.5</span>5 Dec 2026: a step that is about a company with a near-identical name (for example builder.ai when you checked build.ai) is now marked "not verified" and gets a CHECK line saying which company it is really about. Its flags stay out of the red-flag count and out of the AI risk rating. The report subject is always exactly what you entered, so the AI can no longer merge it with a similarly named company.</li>
             <li><span class="t-tag">v1.4</span>5 Dec 2026: a wording guard and a similar-name check. The AI is told to write "confirmed" only for courts, regulators and registers, "reported" for press and "alleged" for unproven claims, and to keep a founder's other companies apart from the subject. On top of that, the page now adds a blue CHECK line (on the card and in the PDF) when a step says "confirmed" without citing a primary record, or when a source is about a company whose name is one or two letters off. These reduce the problems; they don't remove them, so keep checking.</li>
             <li><span class="t-tag new">v1.3</span>5 Dec 2026: faster investigations. The seven checks now run at the same time instead of one after another, each with a small search budget, and a progress bar shows each check as it finishes. If one check fails, the rest of the report still arrives and that step is marked unverified. Results now appear as each check finishes, so you can start reading straight away. The PDF is redesigned as a paper form: the reviewer's verdict is circled, and a stamp gives the contact address.</li>
             <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
@@ -430,7 +432,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
         </div>
         <div class="form-row">
           <label class="form-label">Supporting Evidence (optional) — email content, website, salary, platform found on</label>
-          <input class="form-input" id="inp2" placeholder="e.g. recruited via WhatsApp, $80k Junior Crypto Analyst, address: 14 Whitebridge Gardens Bristol..."/>
+          <input class="form-input" id="inp2" autocomplete="off" placeholder="e.g. recruited via WhatsApp, $80k Junior Crypto Analyst, address: 14 Whitebridge Gardens Bristol..."/>
         </div>
         <button class="btn-go" id="goBtn" onclick="go()">▶ Initiate Investigation</button>
       </div>
@@ -462,7 +464,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
         </div>
         <div class="v-form" id="vForm">
           <label class="v-lbl" for="vReason">Your reason (required): which findings or sources did you rely on?</label>
-          <textarea class="v-reason" id="vReason" oninput="checkVerdict()" placeholder="e.g. Steps 02 and 07: company in liquidation since Sep 2025 (Companies House); any offer using the brand is impersonation."></textarea>
+          <textarea class="v-reason" id="vReason" autocomplete="off" oninput="checkVerdict()" placeholder="e.g. Steps 02 and 07: company in liquidation since Sep 2025 (Companies House); any offer using the brand is impersonation."></textarea>
           <div class="v-count" id="vCount">0 / 30 characters minimum</div>
           <div class="v-warn" id="vWarn">
             <span id="vWarnTxt"></span>
@@ -656,7 +658,12 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.5 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.6 · 5 Dec 2026';
+// Browsers refill form fields on reload or Back; a reviewer's reason from an
+// earlier report must never carry into a new one.
+window.addEventListener('pageshow', () => {
+  const r = document.getElementById('vReason'); if (r && !currentReport) r.value = '';
+});
 let currentReport = null;
 let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
@@ -854,7 +861,10 @@ function otherEntityCheck(step, subject) {
   step.checks = step.checks || [];
   step.checks.unshift(`This step is about "${other}", not "${key}". It is marked not verified, and its flags are left out of the count and the AI rating until you confirm they are the same company.`);
 }
-const countedFlags = steps => steps.reduce((n, s) => n + (s.otherEntity ? 0 : (s.flags || []).length), 0);
+// Notes are not warnings: "Similar name found: X, not the same entity", "Domain age: unknown",
+// "Cannot confirm ...". They show in grey and stay out of the red-flag count.
+const isNote = f => /^similar name found/i.test(f) || /:\s*(unknown|unverified|not verified)\.?$/i.test(f) || /^cannot (confirm|verify)/i.test(f);
+const countedFlags = steps => steps.reduce((n, s) => n + (s.otherEntity ? 0 : (s.flags || []).filter(f => !isNote(f)).length), 0);
 
 async function runArea(a, i, query, invId, subject) {
   lbSet(a.id, 'running');
@@ -868,6 +878,8 @@ async function runArea(a, i, query, invId, subject) {
     const step = { ...parseJsonObject(raw), id: a.id, label: a.label, num: a.num };
     step.checks = [...wordingChecks(step), ...nameChecks(step, subject)];
     otherEntityCheck(step, subject);
+    // Only notes, no real warning: not flagged, just not verified
+    if (step.status === 'flagged' && (step.flags || []).length && step.flags.every(isNote)) step.status = 'unknown';
     lbSet(a.id, 'done');
     renderStep(step, i);
     return step;
@@ -1049,7 +1061,7 @@ function renderStep(s, i) {
   const el = document.createElement('div');
   el.className = `step ${s.status === 'flagged' ? 'flagged' : s.status === 'clear' ? 'clear' : ''}`;
   const fl = (s.flags || []).length
-    ? `<ul class="flags">${s.flags.map(f => `<li class="flag">${esc(f)}</li>`).join('')}</ul>`
+    ? `<ul class="flags">${s.flags.map(f => `<li class="flag${isNote(f) ? ' fnote' : ''}">${esc(f)}</li>`).join('')}</ul>`
     : '';
   const ck = (s.checks || []).length
     ? `<ul class="checks">${s.checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`
@@ -1284,7 +1296,9 @@ function downloadPdf() {
     });
     put(sumLines, 10);
     if (step.details) put(fit(step.details, 8.5, W - 20), 8.5);
-    (step.flags || []).forEach(f => put(fit('! ' + f, 8.5, W - 30), 8.5, 14, RED));
+    (step.flags || []).forEach(f => isNote(f)
+      ? put(fit('- ' + f, 8.5, W - 30), 8.5, 14, [120, 116, 106])
+      : put(fit('! ' + f, 8.5, W - 30), 8.5, 14, RED));
     (step.checks || []).forEach(c => put(fit('CHECK: ' + c, 8.5, W - 30), 8.5, 14, BLUE));
     (step.sources || []).forEach((s, i) => put(fit(`[${i + 1}] ${s.title || ''} ${s.url || ''}`, 7, W - 30), 7, 14));
     y = yy + 2; rule(y);
