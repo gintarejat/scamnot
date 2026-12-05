@@ -253,6 +253,8 @@ body::before{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:99
 .new-btn{border:2px solid var(--ink);color:var(--ink);font-family:'Archivo Black',sans-serif}
 .new-btn:hover{background:var(--yellow)}
 .err{background:rgba(228,22,27,.06);border:2px solid var(--red)}
+.err.paused{background:#f6e7a3;border:2px solid var(--ink);color:var(--ink);font-size:13px;padding:14px 16px;line-height:1.55}
+.err.paused a{color:var(--ink);font-weight:bold}
 /* ══════════ TABS AS NAVIGATION + DOC PAGES ══════════ */
 .tabs{flex-wrap:wrap}
 a.tab{text-decoration:none;cursor:pointer}
@@ -406,7 +408,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visibl
 
           <h4>Changelog</h4>
           <ul>
-            <li><span class="t-tag new">v1.8</span>5 Dec 2026: when a check answers in plain text instead of the report format, the page asks once more for the format (no new searches). If that fails too, the card shows what the AI said instead of an error. The "link unconfirmed" CHECK line only appears when it actually removes flags, so cards with nothing to remove stay uncluttered.</li>
+            <li><span class="t-tag new">v1.9</span>5 Dec 2026: if the AI service runs out of credit, the page now stops at the first failed request and says Scamnot is paused, instead of showing seven failed checks with a raw error.</li>
+            <li><span class="t-tag">v1.8</span>5 Dec 2026: when a check answers in plain text instead of the report format, the page asks once more for the format (no new searches). If that fails too, the card shows what the AI said instead of an error. The "link unconfirmed" CHECK line only appears when it actually removes flags, so cards with nothing to remove stay uncluttered.</li>
             <li><span class="t-tag">v1.7</span>5 Dec 2026: "nothing found" is no longer treated as a warning. Lines like "no evidence found", "insufficient data" or "could not be verified" show in grey as notes, and the AI is told that missing evidence lowers confidence, not trust: it rates HIGH only on risk it actually found, and MEDIUM (with checks to do by hand) when the picture is mostly gaps. A step that says the company it found may not be the subject ("link unconfirmed") is marked not verified and left out of the count and the rating.</li>
             <li><span class="t-tag">v1.6</span>5 Dec 2026: the red-flag count now counts only warnings. Notes such as "Similar name found: …, not the same entity" or "domain age: unknown" show in grey and are left out of the count, and a step with only notes is marked "not verified" instead of flagged. The reviewer's reason box no longer brings back text from an earlier report after a page reload.</li>
             <li><span class="t-tag">v1.5</span>5 Dec 2026: a step that is about a company with a near-identical name (for example builder.ai when you checked build.ai) is now marked "not verified" and gets a CHECK line saying which company it is really about. Its flags stay out of the red-flag count and out of the AI risk rating. The report subject is always exactly what you entered, so the AI can no longer merge it with a similarly named company.</li>
@@ -660,7 +663,7 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
-const SCAMNOT_VERSION = 'v1.8 · 5 Dec 2026';
+const SCAMNOT_VERSION = 'v1.9 · 5 Dec 2026';
 // Browsers refill form fields on reload or Back; a reviewer's reason from an
 // earlier report must never carry into a new one.
 window.addEventListener('pageshow', () => {
@@ -750,17 +753,24 @@ Missing evidence lowers confidence, not trust. Rate HIGH only on risk evidence t
 Return ONLY valid JSON, no markdown: {"riskLevel":"HIGH|MEDIUM|LOW","investigatorNote":"<60 words>"}`;
 
 // One request, following pause_turn until the model finishes.
+// v1.9: when the API account is out of credit, stop the whole run at the first
+// failed request and show a short "paused" message instead of seven broken cards.
+let runAbort = null;
+const PAUSED_RX = /credit balance|purchase credits|billing|insufficient (credit|funds)|quota/i;
+const stopsRun = e => e && (e.status === 429 || e.paused || e.name === 'AbortError');
 async function callClaude(body, invId) {
   let messages = body.messages;
   for (let turn = 0; turn < 8; turn++) {
     const resp = await fetch("/api/claude", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-investigation-id": invId },
+      signal: runAbort ? runAbort.signal : undefined,
       body: JSON.stringify({ ...body, messages })
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       const e = new Error(err.error?.message || `API error ${resp.status}`);
+      if (resp.status === 402 || PAUSED_RX.test(e.message)) e.paused = true;
       e.status = resp.status; throw e;
     }
     const data = await resp.json();
@@ -918,7 +928,7 @@ async function runArea(a, i, query, invId, subject) {
         }, invId);
         parsed = parseJsonObject(raw2);
       } catch (e2) {
-        if (e2.status === 429) throw e2;
+        if (stopsRun(e2)) throw e2;
         const said = String(raw || raw2 || '').replace(/\s+/g, ' ').trim();
         parsed = { status: "unknown", summary: "The AI answered in plain text, not in the report format. Check this area by hand.",
           details: said ? said.slice(0, 400) + (said.length > 400 ? '…' : '') : "The AI returned no answer for this area.",
@@ -935,7 +945,7 @@ async function runArea(a, i, query, invId, subject) {
     renderStep(step, i);
     return step;
   } catch (e) {
-    if (e.status === 429) throw e;           // rate limit: stop the whole run
+    if (stopsRun(e)) throw e;                // rate limit or out of credit: stop the whole run
     lbSet(a.id, 'failed');
     const step = { id: a.id, label: a.label, num: a.num, status: "unknown",
       summary: "This step could not be completed.", details: `The search for this area failed (${e.message}). Check it by hand.`,
@@ -947,7 +957,9 @@ async function runArea(a, i, query, invId, subject) {
 
 async function runInvestigation(query, subjectGuess) {
   const invId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-  const steps = await Promise.all(AREAS.map((a, i) => runArea(a, i, query, invId, subjectGuess)));
+  runAbort = new AbortController();
+  const steps = await Promise.all(AREAS.map((a, i) => runArea(a, i, query, invId, subjectGuess)))
+    .catch(e => { runAbort.abort(); throw e; });
   lbSet('compile', 'running');
   let summary = { subject: subjectGuess, riskLevel: "MEDIUM", investigatorNote: "" };
   try {
@@ -1062,7 +1074,12 @@ async function go() {
     document.getElementById('formSec').style.display = 'block';
     document.getElementById('goBtn').disabled = false;
     const eb = document.getElementById('errBox');
-    eb.textContent = `Investigation failed: ${e.message}`;
+    eb.classList.toggle('paused', !!e.paused);
+    if (e.paused) {
+      eb.innerHTML = '<b>Scamnot is paused for now.</b> The AI service behind it has run out of credit, so investigations cannot run right now. Please try again later, or email <a href="mailto:gintare@ajatauaml.com">gintare@ajatauaml.com</a>.';
+    } else {
+      eb.textContent = `Investigation failed: ${e.message}`;
+    }
     eb.classList.add('on');
   }
 }
