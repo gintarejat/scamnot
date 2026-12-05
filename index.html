@@ -131,6 +131,30 @@ body{background:var(--desk);font-family:var(--font);padding:1.5rem 1rem 3rem;min
 .v-scam:hover{background:var(--red);color:#fff}
 .v-legit{border-color:var(--green);color:var(--green)}
 .v-legit:hover{background:var(--green);color:#fff}
+.v-btn.sel{color:#fff}.v-scam.sel{background:var(--red)}.v-legit.sel{background:var(--green)}
+.v-subject{font-size:12px;margin:0 0 .9rem;line-height:1.5}.v-subject b{background:rgba(255,214,10,.45);padding:0 4px}
+.v-form{display:none;margin-top:1rem}.v-form.on{display:block}
+.v-lbl{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+.v-reason{width:100%;min-height:80px;font-family:var(--font);font-size:12px;padding:8px;border:2px solid var(--ink);background:#fff;resize:vertical;box-sizing:border-box}
+.v-count{font-size:10px;color:var(--ink2);margin-top:4px}
+.v-warn{display:none;margin-top:12px;border:2px solid var(--red);background:rgba(228,22,27,.07);color:var(--red);font-size:11px;line-height:1.5;padding:10px}
+.v-warn.on{display:block}.v-warn label{display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--ink);cursor:pointer}
+.v-record{margin-top:12px;font-family:var(--font);font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;padding:10px 18px;border:2px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+.v-record:disabled{opacity:.35;cursor:not-allowed}
+/* KNOWN ISSUES + CHANGELOG card (see-through, opens on click) */
+.trust{margin:0 0 1.4rem;border:2px dashed rgba(20,20,20,.45);background:rgba(255,255,255,.35);backdrop-filter:blur(2px);font-size:11px;line-height:1.55}
+.trust summary{cursor:pointer;list-style:none;padding:10px 12px;display:flex;gap:10px;align-items:baseline}
+.trust summary::-webkit-details-marker{display:none}
+.trust summary::before{content:"▸";color:var(--red);font-weight:bold}
+.trust[open] summary::before{content:"▾"}
+.trust .t-title{font-family:'Archivo Black',sans-serif;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.trust .t-ver{margin-left:auto;font-size:10px;color:var(--ink2);white-space:nowrap}
+.trust .t-body{padding:0 14px 12px;border-top:1px dashed rgba(20,20,20,.3)}
+.trust h4{font-family:'Archivo Black',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:12px 0 4px}
+.trust ul{margin:0;padding-left:18px}.trust li{margin:2px 0}
+.trust .t-tag{display:inline-block;font-size:9px;font-weight:bold;letter-spacing:.08em;border:1.5px solid;padding:0 5px;margin-right:4px}
+.t-tag.open{color:var(--red)}.t-tag.fixed{color:var(--green)}.t-tag.new{color:var(--ink)}
+.stamp-reason{max-width:520px;margin:34px auto 6px;font-size:11px;line-height:1.5;color:var(--ink2);text-align:left}
 
 /* STAMP */
 .stamp-wrap{display:none;text-align:center;padding:2rem 0 1.5rem}
@@ -266,6 +290,43 @@ a.tab.off:hover{background:var(--yellow);color:var(--ink)}
       </div>
 
       <div id="view-app">
+      <!-- ═══ KNOWN ISSUES + CHANGELOG ═══ Edit this block as the tool changes:
+           bump SCAMNOT_VERSION, move fixed issues down with a [FIXED] tag, add a dated changelog line. -->
+      <details class="trust" id="trust">
+        <summary><span class="t-title">⚠ Read before you trust a result</span><span>Known issues and what's changed</span><span class="t-ver" id="tVer"></span></summary>
+        <div class="t-body">
+          <p>This is a working tool, tested in public. The AI's findings are leads, not facts. Check every flag against the source, and against a primary record (a company register, a court record or a regulator) wherever one exists.</p>
+
+          <h4>Known issues (seen in real runs)</h4>
+          <ul>
+            <li><span class="t-tag open">OPEN</span><b>Results change between runs.</b> The same subject run twice can give different dates, salary ranges and domain ages, and can add claims the first run didn't have.</li>
+            <li><span class="t-tag open">OPEN</span><b>Overconfident wording.</b> The AI sometimes writes "confirmed" when a source only <i>reported</i> something, or adds its own interpretation (e.g. "evading scrutiny") that no source states.</li>
+            <li><span class="t-tag open">OPEN</span><b>Registry misreads.</b> It has called a company in liquidation "dissolved" (it isn't until struck off), and read an insolvency firm's address as the company's office.</li>
+            <li><span class="t-tag open">OPEN</span><b>Weak sources.</b> It leans on Glassdoor, forums and data-broker sites before primary registers, and often misses red flags that sit in free filings (strike-off notices, late accounts, ownership changes).</li>
+            <li><span class="t-tag open">OPEN</span><b>Similar names get mixed up.</b> A one-letter difference (build.ai vs builder.ai) can pull in another company's data, such as an office list.</li>
+            <li><span class="t-tag open">OPEN</span><b>Allegations land on the wrong subject.</b> A real probe into a founder's earlier venture was reported as a probe into the company, with the wrong date.</li>
+            <li><span class="t-tag open">OPEN</span><b>Job-scam framing only.</b> The tool asks "is this offer a scam?". It has no company due-diligence mode yet.</li>
+            <li><span class="t-tag fixed">FIXED v1.2</span><b>One-click verdicts.</b> A single click could stamp "fraud confirmed" on a low-risk company, or "cleared" on a high-risk one. Now a reason is required, and going against the AI's rating needs an explicit confirmation.</li>
+          </ul>
+
+          <h4>Changelog</h4>
+          <ul>
+            <li><span class="t-tag new">v1.2</span>5 Dec 2026: the review step now shows the subject name and the AI's rating, requires a written reason, and warns when your verdict contradicts the rating. Verdicts are renamed "Escalate: treat as high risk" and "No concerns found" (no more "fraud confirmed / refer to FIU"). The PDF prints the AI's rating, your verdict and your reason. This card was added.</li>
+            <li><span class="t-tag new">v1.1</span>25 Sep 2026: restyled to the AML Operating System theme; "How To Use" and "Place in AML OS" pages added.</li>
+            <li><span class="t-tag new">v1.0</span>17 May 2026: first release, built from the WhiteBridge fake crypto job investigation.</li>
+          </ul>
+
+          <h4>Planned</h4>
+          <ul>
+            <li>Primary registers first (Companies House, OpenCorporates, SEC EDGAR).</li>
+            <li>A wording guard: "confirmed" only for courts, regulators and registers, "reported" for press.</li>
+            <li>A check for similar-name mix-ups, and a self-consistency pass before the report is shown.</li>
+            <li>A company due-diligence mode alongside the job-scam mode.</li>
+          </ul>
+          <p>Found something wrong? <a href="https://github.com/gintarejat/scamnot/issues" target="_blank" rel="noopener">Open an issue</a> or email gintare@ajatauaml.com.</p>
+        </div>
+      </details>
+
       <div id="formSec">
         <div class="form-row">
           <label class="form-label">Subject of Investigation — Company / Job Listing / URL</label>
@@ -301,17 +362,29 @@ a.tab.off:hover{background:var(--yellow);color:var(--ink)}
 
       <div class="verdict" id="verdict">
         <div class="v-prompt">Human-in-the-loop review — read the evidence above and render your verdict:</div>
+        <p class="v-subject">You are reviewing: <b id="vSubject">—</b> · AI risk rating: <b id="vRisk">—</b><br>Check this is the subject you meant before you decide.</p>
         <div class="v-btns">
-          <button class="v-btn v-scam" onclick="stamp('scam')">✕ Confirm: Scam / Fraud</button>
-          <button class="v-btn v-legit" onclick="stamp('legit')">✓ Clear: Appears Legitimate</button>
+          <button class="v-btn v-scam" id="vScam" onclick="pickVerdict('scam')">✕ Escalate: treat as high risk</button>
+          <button class="v-btn v-legit" id="vLegit" onclick="pickVerdict('legit')">✓ No concerns found</button>
+        </div>
+        <div class="v-form" id="vForm">
+          <label class="v-lbl" for="vReason">Your reason (required): which findings or sources did you rely on?</label>
+          <textarea class="v-reason" id="vReason" oninput="checkVerdict()" placeholder="e.g. Steps 02 and 07: company in liquidation since Sep 2025 (Companies House); any offer using the brand is impersonation."></textarea>
+          <div class="v-count" id="vCount">0 / 30 characters minimum</div>
+          <div class="v-warn" id="vWarn">
+            <span id="vWarnTxt"></span>
+            <label><input type="checkbox" id="vAck" onchange="checkVerdict()"> I've re-read the evidence and checked the subject name, and I disagree with the AI's rating for the reason above.</label>
+          </div>
+          <button class="v-record" id="vRecord" disabled onclick="recordVerdict()">Record verdict</button>
         </div>
       </div>
 
       <div class="stamp-wrap" id="stampWrap">
         <div class="stamp-ring" id="stampRing">
-          <div class="stamp-txt" id="stampTxt">FRAUD CONFIRMED</div>
-          <span class="stamp-sub" id="stampSub">CASE CLOSED · REFER TO FIU</span>
+          <div class="stamp-txt" id="stampTxt">ESCALATED</div>
+          <span class="stamp-sub" id="stampSub">TREAT AS HIGH RISK</span>
         </div>
+        <div class="stamp-reason" id="stampReason"></div>
         <br>
         <button class="pdf-btn" onclick="downloadPdf()">↓ Download Report (PDF)</button>
         <button class="new-btn" onclick="reset()">↩ Open New Case</button>
@@ -371,7 +444,8 @@ a.tab.off:hover{background:var(--yellow);color:var(--ink)}
           <div class="s-num">04 · You — human-in-the-loop</div>
           <div class="s-label">Decide</div>
           <ol start="8">
-            <li>Under <i>Human-in-the-loop review</i>, pick <b>✕ Confirm: Scam / Fraud</b> or <b>✓ Clear: Appears Legitimate</b>.</li>
+            <li>Under <i>Human-in-the-loop review</i>, check the subject name, then pick <b>✕ Escalate: treat as high risk</b> or <b>✓ No concerns found</b>.</li>
+            <li>Write your reason (at least 30 characters), naming the findings or sources you relied on. If your verdict goes against the AI's risk rating, you must also tick the box confirming you disagree on purpose.</li>
             <li>A stamp shows your verdict. Only click once you've checked the flagged sources yourself.</li>
           </ol>
         </div>
@@ -379,7 +453,7 @@ a.tab.off:hover{background:var(--yellow);color:var(--ink)}
         <div class="doc-card">
           <div class="s-num">05 · You</div>
           <div class="s-label">Export</div>
-          <ol start="10">
+          <ol start="11">
             <li>Click <b>↓ Download Report (PDF)</b> for the evidence file (case number, 7 findings, sources, verdict).</li>
             <li><b>↩ Open New Case</b> resets the form.</li>
           </ol>
@@ -489,6 +563,7 @@ function genCase(){return `INV-${new Date().getFullYear()}-${(Math.random()*9000
 document.getElementById('caseNum').textContent = `CASE # ${genCase()}`;
 
 // Global state
+const SCAMNOT_VERSION = 'v1.2 · 5 Dec 2026';
 let currentReport = null;
 let currentVerdict = null;
 let currentCaseNum = document.getElementById('caseNum').textContent.replace('CASE # ','');
@@ -741,23 +816,63 @@ function showReport(report) {
   }, base + 200);
 
   setTimeout(() => {
+    document.getElementById('vSubject').textContent = report.subject || document.getElementById('inp1').value || 'Unknown';
+    document.getElementById('vRisk').textContent = (report.riskLevel || 'not given').toUpperCase();
     document.getElementById('verdict').classList.add('on');
   }, base + 900);
 }
 
+// Human verdict: a reason is required, and a verdict that contradicts the AI's
+// risk rating needs an explicit acknowledgement. Both are printed in the PDF.
+let pendingVerdict = null, currentReason = '', currentOverride = false;
+const MIN_REASON = 30;
+function aiRisk() { return ((currentReport && currentReport.riskLevel) || '').toUpperCase(); }
+function contradicts(choice) {
+  const r = aiRisk();
+  return (choice === 'scam' && r === 'LOW') || (choice === 'legit' && r === 'HIGH');
+}
+function pickVerdict(choice) {
+  pendingVerdict = choice;
+  document.getElementById('vScam').classList.toggle('sel', choice === 'scam');
+  document.getElementById('vLegit').classList.toggle('sel', choice === 'legit');
+  document.getElementById('vForm').classList.add('on');
+  const warn = document.getElementById('vWarn');
+  document.getElementById('vAck').checked = false;
+  if (contradicts(choice)) {
+    document.getElementById('vWarnTxt').textContent = choice === 'scam'
+      ? `⚠ The AI rated this subject LOW risk. You are escalating it. Is "${document.getElementById('vSubject').textContent}" the subject you meant to check?`
+      : '⚠ The AI rated this subject HIGH risk. You are recording "no concerns". Say which flagged findings you found to be wrong.';
+    warn.classList.add('on');
+  } else warn.classList.remove('on');
+  checkVerdict();
+  document.getElementById('vReason').focus();
+}
+function checkVerdict() {
+  const n = document.getElementById('vReason').value.trim().length;
+  document.getElementById('vCount').textContent = `${n} / ${MIN_REASON} characters minimum`;
+  const ok = pendingVerdict && n >= MIN_REASON && (!contradicts(pendingVerdict) || document.getElementById('vAck').checked);
+  document.getElementById('vRecord').disabled = !ok;
+}
+function recordVerdict() {
+  currentReason = document.getElementById('vReason').value.trim();
+  currentOverride = contradicts(pendingVerdict);
+  stamp(pendingVerdict);
+}
 function stamp(choice) {
   currentVerdict = choice;
   document.getElementById('verdict').style.display = 'none';
   const ring = document.getElementById('stampRing');
+  const over = currentOverride ? ' · OVERRIDES AI RATING' : '';
   if (choice === 'scam') {
-    document.getElementById('stampTxt').textContent = 'FRAUD CONFIRMED';
-    document.getElementById('stampSub').textContent = 'CASE CLOSED · REFER TO FIU';
+    document.getElementById('stampTxt').textContent = 'ESCALATED';
+    document.getElementById('stampSub').textContent = 'TREAT AS HIGH RISK' + over;
     ring.classList.remove('ok');
   } else {
-    document.getElementById('stampTxt').textContent = 'CLEARED';
-    document.getElementById('stampSub').textContent = 'NO FRAUD INDICATORS CONFIRMED';
+    document.getElementById('stampTxt').textContent = 'NO CONCERNS FOUND';
+    document.getElementById('stampSub').textContent = 'ON THE EVIDENCE ABOVE' + over;
     ring.classList.add('ok');
   }
+  document.getElementById('stampReason').textContent = 'Reviewer’s reason: ' + currentReason;
   document.getElementById('stampWrap').classList.add('on');
   document.getElementById('stampWrap').scrollIntoView({behavior:'smooth', block:'nearest'});
 }
@@ -776,6 +891,13 @@ function reset() {
   document.getElementById('note').classList.remove('in');
   currentReport = null;
   currentVerdict = null;
+  pendingVerdict = null; currentReason = ''; currentOverride = false;
+  document.getElementById('vReason').value = '';
+  document.getElementById('vAck').checked = false;
+  document.getElementById('vForm').classList.remove('on');
+  document.getElementById('vWarn').classList.remove('on');
+  document.getElementById('vScam').classList.remove('sel');
+  document.getElementById('vLegit').classList.remove('sel');
   currentCaseNum = genCase();
   document.getElementById('caseNum').textContent = `CASE # ${currentCaseNum}`;
 }
@@ -953,24 +1075,35 @@ function downloadPdf() {
     y += 14;
   });
 
-  // Verdict stamp
+  // Review record: AI rating and human verdict side by side, with the reason
   if (currentVerdict) {
-    ensure(80);
     const isScam = currentVerdict === 'scam';
     const stampColor = isScam ? RED : GREEN;
-    const stampText = isScam ? 'FRAUD CONFIRMED' : 'CLEARED';
-    const stampSub  = isScam ? 'CASE CLOSED · REFER TO FIU' : 'NO FRAUD INDICATORS CONFIRMED';
+    const stampText = isScam ? 'ESCALATED: TREAT AS HIGH RISK' : 'NO CONCERNS FOUND ON THIS EVIDENCE';
+    const reasonLines = doc.splitTextToSize('Reviewer’s reason: ' + currentReason, CONTENT_W - 24);
+    const boxH = 70 + reasonLines.length * 12 + (currentOverride ? 14 : 0);
+    ensure(boxH + 20);
     setDraw(stampColor);
     doc.setLineWidth(3);
-    doc.rect(M, y, CONTENT_W, 60);
+    doc.rect(M, y, CONTENT_W, boxH);
     setColor(stampColor);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(20);
-    doc.text(stampText, PAGE_W / 2, y + 28, { align: 'center' });
+    doc.setFontSize(16);
+    doc.text('HUMAN VERDICT: ' + stampText, PAGE_W / 2, y + 26, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text(stampSub, PAGE_W / 2, y + 48, { align: 'center' });
-    y += 80;
+    doc.text('AI risk rating: ' + (aiRisk() || 'not given') + '   ·   Reviewed ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+             PAGE_W / 2, y + 44, { align: 'center' });
+    let ry = y + 62;
+    if (currentOverride) {
+      doc.setFont('helvetica', 'bold');
+      doc.text('The reviewer’s verdict overrides the AI’s risk rating.', PAGE_W / 2, ry, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      ry += 14;
+    }
+    setColor([40, 40, 40]);
+    doc.text(reasonLines, M + 12, ry);
+    y += boxH + 20;
   }
 
   // Footer on every page
@@ -980,7 +1113,7 @@ function downloadPdf() {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     setColor(INK2);
-    doc.text('ajatauaml.com · Generated by AJATAUA Scam Investigator', M, PAGE_H - 20);
+    doc.text('ajatauaml.com · Generated by AJATAUA Scam Investigator ' + SCAMNOT_VERSION.split(' ·')[0] + ' · AI findings are leads, not facts', M, PAGE_H - 20);
     doc.text(`Page ${p} of ${pageCount}`, PAGE_W - M, PAGE_H - 20, { align: 'right' });
   }
 
@@ -1003,5 +1136,6 @@ showView();
 document.getElementById('inp1').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('inp2').focus(); });
 document.getElementById('inp2').addEventListener('keydown', e => { if(e.key==='Enter') go(); });
 </script>
+<script>document.getElementById('tVer').textContent = SCAMNOT_VERSION;</script>
 </body>
 </html>
